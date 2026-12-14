@@ -1,0 +1,8 @@
+# Build & local cache artifacts (khong dua vao AI context hoac git)
+build/
+sdkconfig.old
+.clangd/
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
