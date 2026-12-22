@@ -1,0 +1,217 @@
+\chapter{THIẾT KẾ KIẾN TRÚC TỔNG THỂ TEST-BED VÀ HỆ THỐNG GIÁM SÁT}
+
+Chương này trình bày quá trình thiết kế hệ thống Test-bed đa giao thức Matter theo hai trụ cột chính: (1) thiết kế nền tảng phần cứng và hạ tầng kết nối/cấp nguồn hướng tới quy mô 200 thiết bị mô phỏng; và (2) thiết kế, triển khai phần mềm giám sát gói tin ngay trên nút mạng (\textit{in-node frame monitoring}) trên vi điều khiển ESP32-C6 với nền tảng ESP-IDF v6.1.
+
+\section{Thiết kế nền tảng phần cứng và hạ tầng kết nối}
+
+\subsection{Khảo sát và lựa chọn nền tảng vi điều khiển/SoC}
+
+Để đáp ứng yêu cầu hỗ trợ đồng thời ba công nghệ truyền thông (Wi-Fi, Thread, Zigbee), có đủ tài nguyên chạy ngăn xếp giao thức kèm tác vụ thu thập gói tin, và cho phép can thiệp sâu vào mã nguồn trình điều khiển, đồ án tiến hành khảo sát ba dòng SoC phổ biến:
+
+\begin{itemize}
+    \item \textbf{ESP32-C6 (Espressif):} sử dụng nhân RISC-V 32-bit đơn nhân (xung nhịp tối đa 160~MHz), tích hợp đồng thời bộ thu phát Wi-Fi~6 (2.4~GHz), BLE~5.x và IEEE~802.15.4~\cite{esp32c6_datasheet}. Nhờ đó một vi mạch duy nhất có thể triển khai cả Wi-Fi, Thread (ESP-OpenThread) và Zigbee (ESP-Zigbee SDK) trên cùng hệ sinh thái ESP-IDF.
+    \item \textbf{ESP32-H2 (Espressif):} sử dụng nhân RISC-V 32-bit (96~MHz), hỗ trợ BLE và IEEE~802.15.4 (Thread/Zigbee) nhưng \textbf{không tích hợp Wi-Fi}~\cite{esp32h2_datasheet}, phù hợp hơn cho các nút mạng năng lượng thấp chuyên biệt.
+    \item \textbf{Silicon Labs EFR32:} dòng vi điều khiển nhân ARM Cortex-M chuyên dụng cho IoT (hỗ trợ IEEE~802.15.4/Thread/Zigbee/BLE tùy mã chip) với bộ công cụ Simplicity Studio hoàn thiện~\cite{silabs_efr32}. Tuy nhiên, khả năng tích hợp Wi-Fi không có sẵn trên cùng một SoC phổ thông và chi phí triển khai quy mô lớn cao hơn đáng kể so với dòng ESP32.
+\end{itemize}
+
+Bảng~\ref{tab:hardware_comparison} tổng hợp so sánh các tiêu chí chính giữa ba nền tảng được khảo sát.
+
+\begin{table}[H]
+    \centering
+    \caption{So sánh tổng quan các nền tảng phần cứng được khảo sát}
+    \label{tab:hardware_comparison}
+    \begin{tabular}{L{3.5cm} L{3.3cm} L{3.3cm} L{3.6cm}}
+        \toprule
+        \textbf{Tiêu chí} & \textbf{ESP32-C6} & \textbf{ESP32-H2} & \textbf{EFR32} \\
+        \midrule
+        Kiến trúc CPU & RISC-V 32-bit (160~MHz) & RISC-V 32-bit (96~MHz) & ARM Cortex-M (tùy dòng) \\
+        Wi-Fi & Có (Wi-Fi 6) & Không & Tùy mã/module \\
+        IEEE~802.15.4 & Có & Có & Tùy mã sản phẩm \\
+        Thread / Zigbee & Có (ESP-IDF) & Có (ESP-IDF) & Có (tùy dòng) \\
+        BLE & Có & Có & Tùy mã sản phẩm \\
+        SDK phát triển & ESP-IDF (mã nguồn mở) & ESP-IDF (mã nguồn mở) & Simplicity SDK \\
+        Tính đồng nhất Test-bed & Rất cao (1 nền tảng) & Trung bình & Trung bình \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Từ kết quả so sánh, \textbf{ESP32-C6} được lựa chọn làm nền tảng phần cứng thống nhất cho Test-bed nhờ tích hợp đa giao thức trên cùng một SoC, giá thành hợp lý, kích thước nhỏ gọn và hệ sinh thái ESP-IDF cho phép truy cập trực tiếp nhiều tầng phần mềm quan trọng (\texttt{esp\_netif}, \texttt{lwIP}, \texttt{wpa\_supplicant}, \texttt{wifi\_netif}, \texttt{FreeRTOS}).
+
+\subsection{Thiết kế hạ tầng kết nối và cấp nguồn (PCIe + USB Hub)}
+
+Khi mở rộng Test-bed lên tới 200 thiết bị ESP32-C6 kết nối về máy tính để nạp firmware và thu thập dữ liệu giám sát, phương án ghép nối được tính toán dựa trên đặc điểm cổng USB của kit phát triển, giới hạn \textit{USB endpoint} và năng lực cấp nguồn.
+
+\textbf{Lựa chọn cổng giao tiếp trên kit ESP32-C6:}
+\begin{itemize}
+    \item \textbf{Cổng USB gốc (Native USB-Serial-JTAG):} nối thẳng vào ESP32-C6, chiếm \textbf{6~endpoint} (1 Control, 2 truyền dữ liệu, 1 thông báo và 2 JTAG).
+    \item \textbf{Cổng UART qua chip cầu nối CH343:} chiếm \textbf{4~endpoint} (tương tự nhưng không có 2 endpoint JTAG).
+\end{itemize}
+Nhằm tiết kiệm ngân sách endpoint trên các bộ điều khiển máy chủ, đồ án lựa chọn kết nối các nút ESP32-C6 qua \textbf{cổng UART tích hợp chip CH343} (tiết kiệm 2 endpoint mỗi thiết bị, tổng cộng tiết kiệm 400 endpoint ở quy mô 200 thiết bị).
+
+\textbf{Lựa chọn thiết bị mở rộng USB:}
+\begin{itemize}
+    \item \textbf{Card mở rộng PCIe USB~3.0:} \textit{Quad Chip 4-Port Dedicated 5Gbps USB~3.0 PCIe Host Card} (chi phí ước tính $\sim$280~USD/card), tích hợp \textbf{4 bộ điều khiển độc lập Renesas $\mu$PD720202}~\cite{renesas_upd720202}. Mỗi bộ điều khiển hỗ trợ tối đa 32 thiết bị, tối đa 5 tầng hub trung gian và cấp phát trung bình khoảng 64~endpoint ($\Rightarrow$ 1 card cung cấp xấp xỉ 256~endpoint); mỗi cổng hỗ trợ băng thông 5~Gbps và nguồn 5~V/900~mA.
+    \item \textbf{Bộ chia USB (USB Hub):} \textit{Manhattan 161572} loại 10 cổng USB~2.0 (chi phí ước tính $\sim$5~USD/hub), mỗi hub tiêu thụ \textbf{2~endpoint} và hỗ trợ \textbf{cấp nguồn ngoài 5~V / 2--5~A} để đảm bảo dòng ổn định cho cụm thiết bị ESP32-C6.
+\end{itemize}
+
+\textbf{Tính toán ngân sách endpoint và số lượng phần cứng:}
+\begin{itemize}
+    \item 200 thiết bị ESP32-C6 (qua CH343): $200 \times 4 = 800$~endpoint.
+    \item 20 USB Hub 10 cổng (mỗi hub 2 endpoint): $20 \times 2 = 40$~endpoint.
+    \item Tổng số endpoint ước tính cần dùng: $800 + 40 = 840$~endpoint.
+    \item 5 card PCIe USB~3.0 cung cấp tổng cộng: $5 \times 256 = 1\,280$~endpoint ($\approx 1\,400$~USD), đảm bảo dư địa an toàn so với nhu cầu 840~endpoint và duy trì dự phòng dưới ngưỡng 32 thiết bị/controller.
+\end{itemize}
+
+\textit{Ghi chú hiệu chỉnh thiết kế:} bản phác thảo ban đầu liệt kê 19 hub ($\sim$95~USD, cung cấp 190 cổng vật lý); để kết nối đủ 200 thiết bị ESP32-C6 theo đúng phép tính 10 cổng/hub cần bố trí tối thiểu \textbf{20 hub} ($\sim$100~USD, 200 cổng). Kiến trúc cây kết nối tổng thể sử dụng 2 máy tính (PC~1 quản lý 3 card PCIe, PC~2 quản lý 2 card PCIe) được minh họa trong Hình~\ref{fig:testbed_tree}.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.96\textwidth}{!}{\input{Figures/fig_testbed_tree}}
+    \caption{Kiến trúc cây kết nối tổng thể Test-bed hướng tới quy mô 200 thiết bị ESP32-C6}
+    \label{fig:testbed_tree}
+\end{figure}
+
+\section{Thiết kế nền tảng phần mềm giám sát (In-node Frame Monitoring)}
+
+\subsection{Mô hình phân tầng ESP-IDF v6.1 và bản đồ thư viện}
+
+Kiến trúc phần mềm ESP-IDF được tổ chức theo mô hình 3 lớp chính gồm: \textit{Application Layer} (firmware mô phỏng thiết bị/kiểm thử), \textit{Middleware} (Matter SDK, OpenThread, ESP-Zigbee SDK, tiện ích ứng dụng) và \textit{ESP-IDF Platform} (các trình điều khiển Wi-Fi/802.15.4, \texttt{esp\_netif}, \texttt{lwIP}, \texttt{wpa\_supplicant}, nhân FreeRTOS, bộ định thời, hỗ trợ phần cứng và giao tiếp UART/USB).
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.95\textwidth}{!}{\input{Figures/fig_espidf_layers}}
+    \caption{Mô hình 3 lớp ESP-IDF v6.1 và các thành phần liên quan trực tiếp đến cơ chế giám sát}
+    \label{fig:espidf_layers}
+\end{figure}
+
+Để đảm bảo khả năng tái lập và kiểm soát chính xác mã nguồn ngăn xếp mạng, dự án được tổ chức tự chứa (\texttt{Monitoring/}) kèm 16 component liên quan trích xuất từ ESP-IDF v6.1 đặt trong thư mục \texttt{components/} (bao gồm \texttt{esp\_wifi}, \texttt{esp\_netif}, \texttt{lwip}, \texttt{wpa\_supplicant}, \texttt{freertos}, \texttt{esp\_timer}, \texttt{esp\_hw\_support}, \texttt{esp\_driver\_uart}, \texttt{esp\_driver\_usb\_serial\_jtag}, v.v.). Khi biên dịch, hệ thống CMake của ESP-IDF tự động ưu tiên các thư viện nội bộ này.
+
+Cần lưu ý rằng các tệp nguồn C của \texttt{esp\_netif}, \texttt{lwip}, \texttt{wpa\_supplicant}, \texttt{freertos} và lớp kết nối \texttt{esp\_wifi/src/*} đều có mã nguồn đầy đủ; riêng phần lõi MAC/PHY cấp thấp của Wi-Fi nằm trong các thư viện nhị phân tiền biên dịch (\texttt{libnet80211.a}, \texttt{libpp.a}, \texttt{libcore.a}).
+
+\subsection{Thiết kế và triển khai cơ chế Packet Hook}
+
+Hình~\ref{fig:monitoring_arch} minh họa kiến trúc tổng thể và luồng dữ liệu TX/RX của nguyên mẫu giám sát gói tin Wi-Fi ngay trên nút ESP32-C6.
+
+\begin{figure}[H]
+    \centering
+    \resizebox{0.96\textwidth}{!}{\input{Figures/fig_monitoring_arch}}
+    \caption{Kiến trúc phần mềm và luồng chặn gói tin \textit{In-node Frame Monitoring} trên ESP32-C6}
+    \label{fig:monitoring_arch}
+\end{figure}
+
+\subsubsection{Phân tích cấu trúc thư viện và vị trí đặt Hook bằng Linker \texttt{--wrap}}
+
+Thay vì chỉnh sửa trực tiếp mã nguồn bên trong các thư viện của ESP-IDF (gây khó khăn khi bảo trì và nâng cấp phiên bản), đồ án sử dụng cơ chế \textbf{trình liên kết bọc hàm (\textit{linker} \texttt{--wrap})} khai báo trong \texttt{main/CMakeLists.txt} (Đoạn mã~\ref{lst:cmake_wrap}). Cơ chế này tự động chuyển hướng mọi lời gọi hàm mục tiêu sang hàm \texttt{\_\_wrap\_*} do firmware cung cấp, trong khi hàm gốc vẫn được gọi lại thông qua bí danh \texttt{\_\_real\_*} ngay từ thời điểm khởi động (bao gồm cả giai đoạn DHCP, ARP và xác thực Wi-Fi ban đầu).
+
+\begin{lstlisting}[language=bash, caption={Khai báo linker \texttt{--wrap} trong \texttt{main/CMakeLists.txt}}, label={lst:cmake_wrap}]
+target_link_libraries(${COMPONENT_LIB} INTERFACE
+    "-Wl,--wrap=esp_wifi_internal_tx"
+    "-Wl,--wrap=esp_wifi_internal_tx_by_ref"
+    "-Wl,--wrap=esp_netif_receive")
+\end{lstlisting}
+
+Ý nghĩa của từng điểm chặn được xác định từ phân tích luồng gọi hàm (\textit{call-flow}) trong mã nguồn ESP-IDF:
+\begin{itemize}
+    \item \textbf{Chiều phát (TX) -- \texttt{esp\_wifi\_internal\_tx} (\texttt{SRC\_TX = 0}):} điểm chuyển giao khung Ethernet từ \texttt{wlanif.c}/\texttt{wifi\_netif.c} xuống trình điều khiển Wi-Fi. Cả các bản tin xác thực EAPOL TX (gửi qua hàm \texttt{wpa\_ether\_send()} trong tệp \texttt{esp\_wpas\_glue.c}) cũng gọi trực tiếp hàm này nên đều được chặn lại.
+    \item \textbf{Chiều phát tham chiếu -- \texttt{esp\_wifi\_internal\_tx\_by\_ref} (\texttt{SRC\_TX\_REF = 1}):} chỉ được gọi khi bật cấu hình bộ nhớ ngoài SPIRAM (\texttt{\small CONFIG\_SPIRAM\_TRY\_ALLOCATE\_\allowbreak WIFI\_LWIP}). Do ESP32-C6 trong cấu hình thử nghiệm không sử dụng SPIRAM, nhánh này không bao giờ được kích hoạt và bị trình liên kết loại bỏ bằng \texttt{--gc-sections}.
+    \item \textbf{Chiều thu (RX) -- \texttt{esp\_netif\_receive} (\texttt{SRC\_RX = 2}):} điểm chuyển giao khung Ethernet từ \texttt{wifi\_sta\_receive()} lên lớp \texttt{esp\_netif}/\texttt{lwIP} (được đăng ký sau sự kiện \texttt{WIFI\_EVENT\_STA\_CONNECTED}).
+\end{itemize}
+
+\subsubsection{Phân tích cấu trúc dữ liệu và ràng buộc kỹ thuật tại điểm Hook}
+
+Tại mỗi điểm chặn, hàm \texttt{capture()} thu thập nguyên vẹn khung tin Ethernet L2 thô (cắt tối đa ở \texttt{FRAME\_MAX = 1536}~byte nhưng vẫn giữ trường \texttt{orig\_len} ghi độ dài thực), đi kèm mã nguồn điểm chặn (\texttt{src}), nhãn thời gian \texttt{t\_us} từ \texttt{esp\_timer\_get\_time()} và cặp giá trị bộ đếm chu kỳ thô \texttt{(c0, c1)}.
+
+Từ việc đọc mã nguồn thực tế trong \texttt{components/}, hai ràng buộc quan trọng đã được xác minh:
+\begin{enumerate}
+    \item \textbf{Bắt buộc \texttt{memcpy} trước khi gọi hàm gốc ở chiều RX:} trong \texttt{sdkconfig}, tùy chọn \texttt{CONFIG\_LWIP\_L2\_TO\_L3\_COPY} đang tắt. Do đó, \texttt{wlanif\_input()} bọc trực tiếp vùng đệm driver vào \texttt{pbuf} không sao chép (\textit{zero-copy}); khi tác vụ \texttt{tcpip\_thread} (độ ưu tiên 18) tiêu thụ xong hoặc gặp lỗi, hàm \texttt{wifi\_free()} sẽ giải phóng vùng đệm ngay lập tức. Việc sao chép khung tin trước khi gọi \texttt{\_\_real\_esp\_netif\_receive()} đảm bảo dữ liệu không bị ghi đè hoặc mất mát.
+    \item \textbf{Lý do không bắt được EAPOL RX:} trong \texttt{esp\_wpa\_main.c}, trình xác thực đăng ký trực tiếp callback \texttt{wpa\_cb->wpa\_sta\_rx\_eapol = wpa\_sm\_rx\_eapol} với trình điều khiển Wi-Fi. Do đó các bản tin 1 và 3 của quá trình bắt tay 4 bước đi thẳng sang \texttt{wpa\_supplicant} mà không qua \texttt{esp\_netif\_receive()}.
+\end{enumerate}
+
+\subsubsection{Luồng thu thập, bộ đệm vòng không khóa và tối ưu \texttt{IRAM\_ATTR}}
+
+Để giảm tối đa thời gian chen ngang vào luồng truyền/nhận chính, hàm \textit{hook} tuyệt đối không thực hiện định dạng chuỗi hay truyền UART. Thay vào đó, firmware sử dụng một \textbf{bộ đệm vòng tĩnh không khóa (\textit{lock-free ring buffer})} gồm \texttt{SLOTS = 32} phần tử (mỗi phần tử 1\,536~byte dữ liệu khung tin cộng siêu dữ liệu, tổng dung lượng RAM $\approx 50$~KB), hỗ trợ nhiều ngữ cảnh sản xuất (\textit{multi-producer}: các ngữ cảnh gọi TX/RX) và một ngữ cảnh tiêu thụ duy nhất (\textit{single-consumer}: \textit{Idle Hook}). Việc cấp phát ô trống được bảo vệ bằng phép toán nguyên tử \texttt{atomic\_compare\_exchange\_weak()} (CAS) trên chỉ số \texttt{head}; khi bộ đệm đầy, khung mới sẽ bị bỏ qua và tăng bộ đếm \texttt{drops}.
+
+Toàn bộ các hàm trên đường nóng (\texttt{capture}, \texttt{\_\_wrap\_esp\_wifi\_internal\_tx}, \texttt{\_\_wrap\_esp\_wifi\_internal\_tx\_by\_ref} và \texttt{\_\_wrap\_esp\_netif\_receive}) đều được gắn thuộc tính \texttt{IRAM\_ATTR} nhằm đặt mã lệnh trực tiếp trong SRAM nội bộ, triệt tiêu hiện tượng trượt bộ nhớ đệm lệnh Flash (\textit{I-cache miss}).
+
+\begin{lstlisting}[language=C, caption={Trích đoạn hàm \texttt{capture()} và TX hook tối ưu \texttt{IRAM\_ATTR} trong \texttt{main/main.c}}, label={lst:capture_c}]
+static IRAM_ATTR void capture(uint8_t src, const void *buf, size_t len, uint32_t c0) {
+    unsigned h = atomic_load(&head);
+    do {
+        if (h - atomic_load(&tail) >= SLOTS) {
+            atomic_fetch_add(&drops, 1);
+            return;
+        }
+    } while (!atomic_compare_exchange_weak(&head, &h, h + 1));
+
+    slot_t *s = &ring[h % SLOTS];
+    s->src = src;
+    s->orig_len = (uint32_t)len;
+    s->cap_len = len < FRAME_MAX ? (uint32_t)len : FRAME_MAX;
+    s->t_us = esp_timer_get_time();
+    memcpy(s->frame, buf, s->cap_len);
+    uint32_t c1 = esp_cpu_get_cycle_count();
+    s->c0 = c0;
+    s->c1 = c1;
+    atomic_store(&s->ready, 1);
+}
+
+esp_err_t IRAM_ATTR __wrap_esp_wifi_internal_tx(wifi_interface_t ifx, void *buf, uint16_t len) {
+    uint32_t c0 = esp_cpu_get_cycle_count();
+    capture(SRC_TX, buf, len, c0);
+    return __real_esp_wifi_internal_tx(ifx, buf, len);
+}
+\end{lstlisting}
+
+\subsubsection{Đo lường thời gian xử lý Hook và định dạng truyền log UART}
+
+Theo đúng nguyên tắc thiết kế \textit{``vi điều khiển chỉ thu thập và đẩy dữ liệu thô, việc tính toán và phân tích do PC đảm nhiệm''}, firmware đọc trực tiếp giá trị bộ đếm chu kỳ 32-bit \texttt{c0} ngay dòng đầu tiên của hàm bọc và \texttt{c1} ngay sau khi sao chép xong, rồi gửi nguyên cặp giá trị thô \texttt{(c0, c1)} qua cổng UART0 tốc độ \textbf{921600~baud}. Các định dạng bản tin văn bản (bắt đầu bằng ký tự \texttt{@} để tách biệt khỏi cảnh báo hệ thống) gồm:
+\begin{itemize}
+    \item \texttt{@BEGIN,<cpu\_mhz>} và \texttt{@CYCTEST,<cycles\_in\_100us>}: xác nhận xung nhịp CPU và kiểm chứng độ chính xác của bộ đếm chu kỳ lúc khởi động.
+    \item \texttt{@F,<n>,<src>,<t\_us>,<c0>,<c1>,<orig\_len>,<cap\_len>,<hex>}: bản tin dữ liệu khung tin thu thập được kèm chỉ số liên tục \texttt{n}.
+    \item \texttt{@STAT,<uptime\_us>,<drops>,<esp\_ip>}: bản tin trạng thái định kỳ mỗi 1~s, ngay khi nhận được địa chỉ IP hoặc ngay khi giá trị \texttt{drops} thay đổi.
+    \item \texttt{@TC3,<uptime\_us>,<tx\_app>,<rx\_app>,<rx\_seq\_gaps>,<ring\_drops>}: bản tin bổ sung riêng ở biến thể kiểm thử tải cao \texttt{main/test\_tc3.c} để đối chiếu bộ đếm tầng ứng dụng.
+\end{itemize}
+
+\subsection{Phân tầng ưu tiên FreeRTOS và cơ chế đẩy dữ liệu khi CPU rảnh}
+
+Ở phiên bản thử nghiệm đầu (\texttt{test\_1}), tác vụ \texttt{monitor\_task} chạy ở mức ưu tiên 1 (ngang với \texttt{app\_main}) và chỉ ngủ theo nhịp tick 10~ms khi bộ đệm trống. Trong thiết kế cải tiến hiện tại, tác vụ này được thay thế hoàn toàn bằng \textbf{FreeRTOS Idle Hook} (\texttt{monitor\_idle\_hook()}) chạy trong ngữ cảnh \texttt{IDLE0} ở mức ưu tiên thấp nhất (\textbf{0}) với kích thước ngăn xếp tăng lên 4\,096~byte (\texttt{\small CONFIG\_FREERTOS\_IDLE\_\allowbreak TASK\_STACKSIZE=4096}).
+
+Bảng~\ref{tab:freertos_prio} trình bày phân tầng độ ưu tiên FreeRTOS của toàn bộ hệ thống.
+
+\begin{table}[H]
+    \centering
+    \caption{Phân tầng độ ưu tiên các tác vụ FreeRTOS trong firmware giám sát}
+    \label{tab:freertos_prio}
+    \begin{tabular}{L{4.8cm} C{2.2cm} L{6.6cm}}
+        \toprule
+        \textbf{Tác vụ / Thành phần} & \textbf{Priority} & \textbf{Vai trò chính} \\
+        \midrule
+        Wi-Fi / tác vụ hệ thống IDF & 20 -- 23 & Xử lý sự kiện MAC/PHY và điều khiển vô tuyến \\
+        \texttt{lwIP tcpip\_thread} & 18 & Xử lý ngăn xếp TCP/IP (\texttt{CONFIG\_LWIP\_TCPIP\_TASK\_PRIO}) \\
+        \texttt{udp\_rx\_task} & 5 & Nhận gói tin UDP kiểm thử từ PC (cổng 5001) \\
+        \texttt{app\_main} & 1 & Phát gói tin UDP kiểm thử tới PC (cổng 5000) \\
+        \texttt{IDLE0} (\texttt{monitor\_idle\_hook}) & \textbf{0} & Chỉ rút bộ đệm vòng và in UART khi CPU rảnh \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Cơ chế hoạt động của \texttt{monitor\_idle\_hook()}: mỗi lượt được gọi, hàm luôn kiểm tra điều kiện phát bản tin \texttt{@STAT} (đã tách khỏi nhánh \texttt{else} để không bị bỏ đói thông tin khi lưu lượng cao); nếu bộ đệm vòng còn khung tin sẵn sàng, hàm xuất đúng 1 dòng \texttt{@F} và trả về \texttt{false} để rút tiếp ngay lập tức; khi bộ đệm rỗng, hàm trả về \texttt{true} để CPU chuyển sang trạng thái chờ ngắt \texttt{WFI}.
+
+\subsection{Công cụ phía máy tính và xuất dữ liệu phân tích Wireshark}
+
+Công cụ Python \texttt{tools/bench.py} chạy trên máy tính đảm nhiệm toàn bộ các tác vụ xử lý ngoài vi điều khiển:
+\begin{itemize}
+    \item Thu thập đồng thời luồng serial UART (mặc định \texttt{--baud 921600}), ghi nguyên vẹn vào tệp \texttt{serial\_raw.log} để có thể tái phân tích bất kỳ lúc nào (\texttt{--from-log}).
+    \item Phát lưu lượng UDP kiểm thử tới địa chỉ IP của ESP32-C6 (tự động trích xuất từ bản tin \texttt{@STAT}, có kiểm tra rỗng để tránh ngoại lệ) với khoảng trễ điều chỉnh được qua \texttt{--gap} và thu UDP phản hồi ở cổng 5000.
+    \item Phân giải bản tin \texttt{@F} 9 trường mới (vẫn tương thích ngược định dạng 8 trường cũ), thực hiện phép trừ tràn số 32-bit \texttt{(c1 - c0) \& 0xFFFFFFFF} để quy đổi sang \texttt{hook\_cycles} và \texttt{hook\_ns}.
+    \item Kiểm tra tính liên tục của chỉ số \texttt{n} (\texttt{n\_gaps}, \texttt{n\_resets}) nhằm tách biệt lỗi mất dòng trên đường truyền UART khỏi lỗi tràn bộ đệm vòng (\texttt{drops}).
+    \item Xuất tệp bảng tính \texttt{frames.csv} phục vụ phân tích thống kê và tệp \texttt{frames.pcap} chuẩn \textit{libpcap} để mở trực tiếp trên Wireshark~\cite{wireshark_docs}.
+\end{itemize}
+
+\subsection{Định hướng mở rộng cho Thread, Zigbee và nạp firmware hàng loạt}
+
+Kiến trúc phân tách \textit{hook tối thiểu -- bộ đệm vòng không khóa -- Idle Hook -- xử lý PC} được thiết kế độc lập với giao thức, tạo tiền đề để mở rộng sang hai giao thức còn lại trong Test-bed:
+\begin{itemize}
+    \item \textbf{Thread / Zigbee:} trên cùng nền tảng ESP32-C6, có thể đặt điểm chặn tại lớp giao diện vô tuyến IEEE~802.15.4 hoặc hàng đợi gói tin của OpenThread/ESP-Zigbee SDK, thu thập khung MPDU/PSDU (tối đa 127~byte) kèm thông số RSSI/LQI và xuất tệp PCAP với định dạng \textit{link-type} IEEE~802.15.4 tương ứng trên Wireshark.
+    \item \textbf{Nạp firmware và vận hành đa nút:} tận dụng hạ tầng cây USB/CH343 ở Mục~3.1, máy tính quản lý có thể ánh xạ danh sách cổng nối tiếp (\texttt{COM}/\texttt{ttyUSB}) để tự động chạy công cụ nạp firmware song song (\texttt{esptool}/\texttt{idf.py}) cho nhiều thiết bị mô phỏng đồng thời.
+\end{itemize}

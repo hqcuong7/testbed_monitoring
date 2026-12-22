@@ -1,0 +1,169 @@
+\chapter{KẾT QUẢ THỰC HIỆN VÀ ĐÁNH GIÁ}
+
+Chương này trình bày các kết quả thực nghiệm thu được trên nguyên mẫu \textit{in-node frame monitoring} chạy trên vi điều khiển ESP32-C6 (ESP-IDF v6.1, giao thức Wi-Fi). Nội dung đánh giá bám sát ba mục tiêu chính: (1) kiểm chứng loại gói tin bắt được so với phân tích lý thuyết; (2) đánh giá độ trễ và độ dao động (\textit{jitter}) của hàm \textit{hook} qua thử nghiệm đối chứng A/B \texttt{IRAM\_ATTR}; và (3) kiểm chứng tính ổn định cùng mức độ ảnh hưởng đến tác vụ chính dưới kịch bản tải cao TX/RX đan xen.
+
+\section{Thiết lập môi trường thực nghiệm và phân bổ bộ nhớ}
+
+Hệ thống thực nghiệm sử dụng một nút ESP32-C6 (RISC-V đơn nhân, xung nhịp 160~MHz, $1\text{ cycle} = 6{,}25\text{ ns}$) kết nối Wi-Fi chế độ STA (tắt chế độ tiết kiệm năng lượng), giao tiếp với máy tính chạy \texttt{tools/bench.py} thông qua UART0. Giá trị \texttt{@CYCTEST} ở tất cả các lần đo dao động trong khoảng 16\,018--16\,220 chu kỳ trong 100~$\mu$s, khớp với xung nhịp danh định 160~MHz.
+
+Bảng~\ref{tab:exp_scenarios} tổng hợp bốn tập dữ liệu thực nghiệm đã thu thập trong thư mục \texttt{results/}.
+
+\begin{table}[H]
+    \centering
+    \caption{Tổng hợp các kịch bản thực nghiệm trên ESP32-C6 (ESP-IDF v6.1)}
+    \label{tab:exp_scenarios}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{L{2.8cm} C{2.0cm} L{2.8cm} C{2.0cm} L{4.0cm}}
+        \toprule
+        \textbf{Kịch bản} & \textbf{Baud UART} & \textbf{Cấu hình monitor} & \textbf{IRAM hook} & \textbf{Lưu lượng \& thời lượng} \\
+        \midrule
+        \texttt{test\_1} & 115\,200 & \texttt{monitor\_task} (prio 1) & Không & UDP 128~B / 100~ms (37,59~s) \\
+        \texttt{test\_no\_iram} & 921\,600 & Idle Hook (prio 0) & Không & UDP 128~B / 100~ms (63,26~s) \\
+        \texttt{test\_with\_iram} & 921\,600 & Idle Hook (prio 0) & \textbf{Có} & UDP 128~B / 100~ms (56,01~s) \\
+        \texttt{test\_tc3} & 921\,600 & Idle Hook (prio 0) & \textbf{Có} & TX 20~ms + RX liên tục (40,09~s) \\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+\textbf{Kiểm chứng phân bổ bộ nhớ IRAM:} trích xuất từ tệp thực thi \texttt{\small build/esp32c6\_udp\_hook\_\allowbreak bench.elf} và bản đồ bộ nhớ \texttt{.map} của phiên bản bật \texttt{IRAM\_ATTR} cho thấy toàn bộ ba hàm \textit{hook} thực sự sử dụng chỉ chiếm tổng cộng \textbf{338~byte} trong vùng \texttt{.iram0.text}:
+\begin{itemize}
+    \item \texttt{capture()}: 234~byte;
+    \item \texttt{\_\_wrap\_esp\_wifi\_internal\_tx()}: 46~byte;
+    \item \texttt{\_\_wrap\_esp\_netif\_receive()}: 58~byte;
+    \item Hàm \texttt{esp\_timer\_get\_time()} (36~byte) và \texttt{memcpy()} (210~byte) đã được ESP-IDF đặt sẵn trong IRAM.
+    \item Lệnh \texttt{esp\_cpu\_get\_cycle\_count()} được biên dịch nội tuyến thành đúng một lệnh hợp ngữ đọc thanh ghi \texttt{csrr a3, 0x7e2}.
+    \item Hàm \texttt{\_\_wrap\_esp\_wifi\_internal\_tx\_by\_ref()} được trình liên kết loại bỏ nhờ \texttt{--gc-sections}; hàm \texttt{app\_main()} vẫn nằm ở Flash (\texttt{0x4200f870}, 452~byte).
+\end{itemize}
+
+\section{Kết quả bắt gói tin và kiểm chứng giả thuyết}
+
+\subsection{Phân tích thành phần khung tin thu thập được (\texttt{test\_1})}
+
+Ở lần chạy nền đầu tiên (\texttt{test\_1}, 939 khung tin ghi nhận trong \texttt{frames.csv} suốt 37,59~s), hệ thống phân tách được rõ ràng từng nhóm giao thức ở cả hai chiều truyền/nhận như trình bày ở Bảng~\ref{tab:test1_frames}.
+
+\begin{table}[H]
+    \centering
+    \caption{Thống kê thành phần khung tin trong kịch bản \texttt{test\_1} (\texttt{frames.csv})}
+    \label{tab:test1_frames}
+    \begin{tabular}{C{1.8cm} C{2.2cm} L{9.6cm}}
+        \toprule
+        \textbf{Chiều} & \textbf{Số khung} & \textbf{Phân bổ theo giao thức / loại khung} \\
+        \midrule
+        TX & 316 & UDP 5000 (303), ARP (9), EAPOL (2), DHCP (2) \\
+        RX & 623 & UDP 5001 từ PC (266), ARP (129), IPv6 (60), UDP khác như SSDP/mDNS (84), EtherType khác (\texttt{0x8ffd, 0x2589, 0x88b7, 0x8d8d, 0x893a, 0x3689}: 82), IGMP (2) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Có khoảng 57\% khung tin chiều RX là lưu lượng nền (quảng bá và đa hướng trong mạng nội bộ không liên quan đến phép đo UDP), do đó khi phân tích độ trễ cần lọc đúng loại khung (UDP 170~byte) để tránh sai lệch so sánh giữa các lần chạy.
+
+Việc đối chiếu gói tin xuất ra định dạng \texttt{frames.pcap} trên Wireshark xác nhận hoàn toàn các phân tích ở Chương~2 và Chương~3:
+\begin{itemize}
+    \item \textbf{ARP:} ghi nhận đầy đủ các bước thăm dò trùng IP (\textit{ARP probe}), phân giải MAC của máy tính ngay trước gói UDP đầu tiên, phản hồi khi máy tính hỏi và các gói \textit{gratuitous ARP}.
+    \item \textbf{EAPOL TX có, EAPOL RX bằng 0:} bắt được đúng 2 bản tin chiều phát với trường \textit{Key Info} \texttt{0x010a} và \texttt{0x030a} (bản tin 2 và 4 của bắt tay WPA2 4 bước). Chiều thu hoàn toàn không có bản tin 1 và 3, khớp với chứng minh mã nguồn rằng trình điều khiển gọi thẳng \texttt{wpa\_sm\_rx\_eapol()}.
+    \item \textbf{\texttt{esp\_wifi\_internal\_tx\_by\_ref} bằng 0:} không có khung tin nào đi qua hàm này, khớp với việc cấu hình ESP32-C6 không kích hoạt SPIRAM.
+    \item \textbf{Khung quản lý 802.11 (\textit{Beacon, ACK}):} không xuất hiện vì nằm bên dưới ranh giới \texttt{esp\_netif} (bên trong thư viện nhị phân đóng).
+\end{itemize}
+
+\subsection{Hạn chế của phiên bản đầu và hiệu quả sau nâng cấp}
+
+Phân tích nhật ký thô của \texttt{test\_1} bộc lộ rõ giới hạn của cấu hình ban đầu: tốc độ UART 115\,200~baud gần bão hòa ($\sim$80\% băng thông với mỗi dòng \texttt{@F} dài khoảng 370 ký tự), làm xuất hiện dòng hỏng trong \texttt{serial\_raw.log} và chỉ xuất được 5 dòng \texttt{@STAT} trong 37,59~s (chu kỳ thực tế $\sim$5~s thay vì 1~s), khiến chỉ số \texttt{drops} thiếu độ tin cậy. Ngoài ra, phiên chạy \texttt{test\_1} còn ghi nhận một khoảng trống dữ liệu kéo dài 6,3~s chưa rõ nguyên nhân trên đường mạng hoặc đường log.
+
+Sau khi nâng cấp lên \textbf{UART 921\,600~baud}, chuyển sang \textbf{FreeRTOS Idle Hook}, tách việc kiểm tra \texttt{@STAT} ra khỏi nhánh rảnh rỗi và bổ sung kiểm tra chỉ số \texttt{n\_gaps} trên \texttt{bench.py}, cả ba lần chạy sau đó (\texttt{test\_no\_iram}, \texttt{test\_with\_iram}, \texttt{test\_tc3}) đều đạt \textbf{0 dòng hỏng}, \textbf{0 lỗ hổng chỉ số \texttt{n\_gaps}} và in đều đặn \texttt{@STAT} mỗi giây (44--71 bản tin/lần chạy).
+
+\section{Đánh giá độ trễ xử lý Hook (So sánh A/B \texttt{IRAM\_ATTR})}
+
+Để kiểm chứng giả thiết hiện tượng phân cụm độ trễ cỡ 2~$\mu$s bắt nguồn từ lỗi trượt bộ nhớ đệm lệnh Flash (\textit{Flash I-cache miss}), đồ án thực hiện thí nghiệm đối chứng A/B giữ nguyên toàn bộ cấu hình (UART 921\,600~baud, Idle Hook, gói UDP 128~byte payload / 170~byte Ethernet frame, chu kỳ phát 100~ms) và chỉ thay đổi thuộc tính \texttt{IRAM\_ATTR} trên các hàm \textit{hook}.
+
+Bảng~\ref{tab:iram_ab} trình bày kết quả thống kê (đã lọc riêng các khung UDP 170~byte).
+
+\begin{table}[H]
+    \centering
+    \caption{So sánh A/B độ trễ hook khi không dùng và có dùng \texttt{IRAM\_ATTR} (UDP 170~byte)}
+    \label{tab:iram_ab}
+    \begin{tabular}{L{2.8cm} C{2.1cm} C{2.1cm} C{2.1cm} C{2.1cm} C{2.1cm}}
+        \toprule
+        \textbf{Trường hợp} & \textbf{Min (ns)} & \textbf{Trung vị (ns)} & \textbf{p99 (ns)} & \textbf{Max (ns)} & \textbf{Jitter (Max--Min)} \\
+        \midrule
+        \textbf{TX} -- không IRAM & 2\,869 & 8\,806 & 13\,269 & 15\,431 & 12\,562~ns \\
+        \textbf{TX} -- có IRAM & \textbf{2\,844} & \textbf{2\,856} & \textbf{2\,900} & \textbf{2\,912} & \textbf{68~ns} \\
+        \midrule
+        \textbf{RX} -- không IRAM & 2\,600 & 3\,375 & 9\,762 & 13\,888 & 11\,288~ns \\
+        \textbf{RX} -- có IRAM & \textbf{2\,581} & \textbf{2\,606} & \textbf{2\,650} & \textbf{2\,650} & \textbf{69~ns} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \input{Figures/fig_iram_hist}
+    \caption{Phân bố độ trễ hook chiều TX và RX giữa cấu hình không IRAM và có \texttt{IRAM\_ATTR} (mỗi cột biểu diễn khoảng 1~$\mu$s; ở cấu hình có IRAM, 100\% khung TX nằm trong 2\,844--2\,912~ns và 100\% khung RX nằm trong 2\,581--2\,650~ns)}
+    \label{fig:iram_hist}
+\end{figure}
+
+Từ Bảng~\ref{tab:iram_ab} và Hình~\ref{fig:iram_hist} có thể rút ra hai kết luận quan trọng:
+\begin{enumerate}
+    \item \textbf{Xác nhận nguyên nhân phân cụm:} ở bản không IRAM, độ trễ chiều TX tụ thành các đỉnh rõ rệt cách nhau xấp xỉ 2~$\mu$s quanh 6,5~$\mu$s (33 khung), 8,5~$\mu$s (288 khung), 10,5--11~$\mu$s (159 khung) và 13,0~$\mu$s (143 khung); chiều RX cũng trải dài từ 2,6~$\mu$s đến 13,9~$\mu$s. Điều này chứng minh hiện tượng trên bắt nguồn từ \textit{Flash I-cache miss} (bộ nhớ đệm 16~KB dùng chung với mã Wi-Fi và lwIP).
+    \item \textbf{Tính tất định gần như tuyệt đối khi đặt trong IRAM:} sau khi gắn \texttt{IRAM\_ATTR}, trung vị độ trễ giảm 67,6\% ở chiều TX ($8\,806 \rightarrow 2\,856$~ns) và 22,8\% ở chiều RX ($3\,375 \rightarrow 2\,606$~ns). Đặc biệt, độ dao động (\textit{jitter}) giảm hơn 180 lần ở chiều TX ($12\,562 \rightarrow 68$~ns) và hơn 160 lần ở chiều RX ($11\,288 \rightarrow 69$~ns) -- tương đương biên độ chỉ khoảng \textbf{11 chu kỳ CPU}. Toàn bộ 100\% khung tin đo được đều hoàn tất xử lý trong vòng chưa tới 3~$\mu$s.
+\end{enumerate}
+
+Đáng chú ý, ở cả hai lần đo \texttt{test\_no\_iram} (1\,243 khung, 71 \texttt{@STAT}) và \texttt{test\_with\_iram} (814 khung, 51 \texttt{@STAT}), hệ thống đều ghi nhận \textbf{0 ring drops}, \textbf{0 dòng lỗi} và \textbf{0 \texttt{n\_gaps}}.
+
+\section{Đánh giá tính năng hệ thống dưới tải cao đan xen (\texttt{test\_tc3})}
+
+Để đánh giá xem cơ chế giám sát có gây tràn bộ đệm hoặc làm mất gói của chương trình chính khi lưu lượng tăng mạnh hay không, đồ án sử dụng biến thể \texttt{main/test\_tc3.c} với thiết lập \texttt{TC3\_TX\_GAP\_MS = 20} (phát UDP tốc độ $\sim$50 gói/s từ ESP32-C6 đồng thời nhận UDP liên tục từ PC, \texttt{TC3\_HOOK\_RX\_DELAY\_US = 0}).
+
+Kết quả trong suốt \textbf{40,09~s} hoạt động:
+\begin{itemize}
+    \item Thu thập tổng cộng \textbf{3\,212 khung tin} ($\sim$80 khung/s), bao gồm TX UDP (1\,954), RX UDP (1\,235), ARP (20), EAPOL TX (2) và IPv6 (1).
+    \item Toàn vẹn dữ liệu đạt mức tuyệt đối: \textbf{0 \texttt{ring drops}}, \textbf{0 \texttt{n\_gaps}}, \textbf{0 \texttt{n\_resets}}, \textbf{0 dòng hỏng}.
+    \item Bộ đếm đối chiếu tầng ứng dụng \texttt{@TC3} cuối cùng (ở thời điểm 39,40~s): \texttt{tx\_app = 1903}, \texttt{rx\_app = 1200}, \textbf{\texttt{rx\_seq\_gaps = 0}}, \textbf{\texttt{ring\_drops = 0}}.
+\end{itemize}
+
+Bảng~\ref{tab:tc3_latency} thống kê độ trễ xử lý hook trong điều kiện tải cao (lọc riêng khung UDP 170~byte).
+
+\begin{table}[H]
+    \centering
+    \caption{Độ trễ xử lý hook trong kịch bản tải cao đan xen \texttt{test\_tc3} (UDP 170~byte)}
+    \label{tab:tc3_latency}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{C{1.6cm} C{1.6cm} C{1.9cm} C{2.2cm} C{1.9cm} C{2.0cm} C{2.1cm}}
+        \toprule
+        \textbf{Chiều} & \textbf{Số mẫu} & \textbf{Min (ns)} & \textbf{Trung vị (ns)} & \textbf{p99 (ns)} & \textbf{Max (ns)} & \textbf{Mẫu $> 3\,\mu$s} \\
+        \midrule
+        TX & 1\,952 & 2\,844 & 2\,856 & 2\,900 & 47\,381 & 1 (0,05\%) \\
+        RX & 1\,231 & 2\,581 & 2\,600 & 2\,650 & 8\,769 & 6 (0,49\%) \\
+        \bottomrule
+    \end{tabular}}
+\end{table}
+
+Mặc dù tốc độ lưu lượng tăng gấp gần 4 lần so với kịch bản \texttt{test\_with\_iram}, phân vị trung vị và p99 vẫn hoàn toàn không thay đổi (TX: 2\,856 / 2\,900~ns; RX: 2\,600 / 2\,650~ns). Có duy nhất 1 khung TX (47\,381~ns) và 6 khung RX (8\,650--8\,769~ns) vượt ngưỡng 3~$\mu$s do phép đo chu kỳ \texttt{(c1 - c0)} bao gồm cả thời gian thực thi khi có ngắt phần cứng (ISR) hoặc tác vụ ưu tiên cao hơn xen ngang giữa hai lần đọc bộ đếm.
+
+Với chi phí cố định trung bình $\approx 2{,}86\,\mu$s (TX) và $\approx 2{,}60\,\mu$s (RX) ở tốc độ 80~khung/s, tổng thời gian CPU dành trực tiếp cho hàm \textit{hook} chỉ chiếm khoảng:
+\begin{equation}
+    \eta_{\mathrm{hook}} \approx 80 \times 2{,}75\,\mu\text{s} \approx 220\,\mu\text{s/s} \approx 0{,}022\% \text{ thời gian CPU}.
+\end{equation}
+Điều này khẳng định cơ chế chặn khung tin có mức can thiệp rất nhỏ đến hoạt động truyền thông chính của node.
+
+\section{Tổng hợp mức độ hoàn thành so với yêu cầu}
+
+Bảng~\ref{tab:req_check} đối chiếu kết quả đạt được với các yêu cầu thiết kế đề ra ở Chương~1 và biên bản hướng dẫn.
+
+\begin{table}[H]
+    \centering
+    \caption{Đối chiếu mức độ hoàn thành các yêu cầu của đề tài}
+    \label{tab:req_check}
+    \begin{tabular}{L{4.8cm} C{2.6cm} L{6.2cm}}
+        \toprule
+        \textbf{Yêu cầu kỹ thuật} & \textbf{Trạng thái} & \textbf{Bằng chứng / Ghi chú} \\
+        \midrule
+        Khảo sát phần cứng \& kiến trúc 200 thiết bị & Hoàn thành thiết kế & Chọn ESP32-C6; kiến trúc PCIe/Hub/CH343 đạt ngân sách EP \\
+        Hiểu rõ bản chất các khung tin bắt được & Đạt (Wi-Fi) & Đã giải thích ARP, \texttt{tx\_by\_ref}=0, EAPOL RX=0 từ mã nguồn IDF \\
+        ESP chỉ gửi dữ liệu thô; PC xử lý/PCAP & Gần đạt & Đã gửi cặp cycle thô \texttt{(c0, c1)}; payload vẫn mã hóa hex \\
+        Chỉ đẩy log về PC khi CPU rảnh & Đạt & Đã chuyển sang \textit{FreeRTOS Idle Hook} (prio 0, trả \texttt{false}/\texttt{true}) \\
+        Độ trễ thấp, tất định và kiểm chứng tải cao & Đạt & Jitter giảm còn 68--69~ns; \texttt{test\_tc3} 80 khung/s đạt 0 drops \\
+        Quét payload, baseline không hook, đo \% IDLE0 & Chưa thực hiện & Đưa vào hướng phát triển tiếp theo \\
+        Triển khai thực tế Thread/Zigbee \& 200 nút & Chưa thực hiện & Đã định hướng kiến trúc; chưa lắp ráp/đo kiểm \\
+        \bottomrule
+    \end{tabular}
+\end{table}

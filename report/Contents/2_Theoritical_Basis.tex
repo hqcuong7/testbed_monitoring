@@ -1,0 +1,163 @@
+\chapter{CƠ SỞ LÝ THUYẾT}
+
+Chương này cung cấp các cơ sở lý thuyết làm nền tảng cho quá trình thiết kế phần cứng, tính toán hạ tầng kết nối và triển khai cơ chế giám sát gói tin ở Chương~3, đồng thời giải thích các hiện tượng quan sát được trong thực nghiệm ở Chương~4. Các nội dung bao gồm: lý thuyết về \textit{USB endpoint} và giới hạn kết nối thiết bị, mô hình OSI, tiêu chuẩn Matter, kiến trúc ngăn xếp và cấu trúc gói tin của ba công nghệ Wi-Fi/Thread/Zigbee, cùng nguyên lý lập lịch FreeRTOS và bộ nhớ lệnh trên vi điều khiển.
+
+\section{Lý thuyết về USB Endpoint và giới hạn kết nối thiết bị}
+
+Trong kiến trúc hệ thống Test-bed kết nối số lượng lớn vi điều khiển về máy tính quản lý qua giao tiếp USB, khả năng mở rộng không chỉ phụ thuộc vào số lượng cổng vật lý mà còn bị chi phối bởi giới hạn của bộ điều khiển chủ USB (\textit{USB Host Controller})~\cite{usb20_spec, xhci_spec}.
+
+\subsection{Khái niệm Endpoint}
+
+\textit{Endpoint} (EP) là một vùng đệm dữ liệu có địa chỉ riêng bên trong thiết bị USB, đóng vai trò là điểm đầu cuối logic cho một luồng truyền thông đơn hướng (IN hoặc OUT) giữa máy chủ (\textit{Host}) và thiết bị (\textit{Device}). Một thiết bị USB khi được hệ điều hành liệt kê (\textit{enumeration}) sẽ khai báo số lượng và loại endpoint mà nó sử dụng:
+\begin{itemize}
+    \item \textbf{Control Endpoint (EP0):} bắt buộc trên mọi thiết bị, hỗ trợ giao tiếp hai chiều phục vụ quá trình cấu hình và quản lý trạng thái.
+    \item \textbf{Bulk Endpoint:} truyền dữ liệu lớn, đảm bảo độ tin cậy nhưng không cam kết băng thông thời gian thực (thường dùng cho truyền UART ảo hoặc lưu trữ).
+    \item \textbf{Interrupt Endpoint:} truyền dữ liệu nhỏ theo chu kỳ kiểm tra cố định (thường dùng cho tín hiệu trạng thái/điều khiển).
+    \item \textbf{Isochronous Endpoint:} truyền dữ liệu liên tục theo thời gian thực nhưng không đảm bảo truyền lại khi lỗi.
+\end{itemize}
+
+\subsection{Giới hạn số thiết bị và endpoint trên Host Controller}
+
+Theo đặc tả xHCI (\textit{eXtensible Host Controller Interface})~\cite{xhci_spec} và thực tế phần cứng các bộ điều khiển phổ biến (chẳng hạn Renesas $\mu$PD720202~\cite{renesas_upd720202}), mỗi bộ điều khiển chủ chỉ duy trì một số lượng hữu hạn cấu trúc ngữ cảnh thiết bị (\textit{Device Context}) và ngữ cảnh điểm cuối (\textit{Endpoint Context}) trong bộ nhớ nội bộ:
+\begin{itemize}
+    \item \textbf{Giới hạn số tầng hub:} chuẩn USB~2.0/3.0 cho phép tối đa 5 tầng hub trung gian giữa \textit{Root Hub} và thiết bị đầu cuối (không tính Root Hub và bản thân thiết bị).
+    \item \textbf{Giới hạn số thiết bị trên mỗi controller:} mặc dù đặc tả lý thuyết cho phép đến 127 địa chỉ logic, nhiều chip điều khiển PCIe chuyên dụng chỉ cấp phát tối đa 32 thiết bị (bao gồm cả các hub trung gian) cho mỗi controller.
+    \item \textbf{Giới hạn tổng số endpoint:} mỗi bộ điều khiển chỉ quản lý được một ngưỡng endpoint xác định (trung bình khoảng 64~endpoint đối với nhiều triển khai thực tế của Renesas $\mu$PD720202). Khi tổng số endpoint của các hub và thiết bị vượt quá ngưỡng này, máy tính sẽ từ chối nhận thêm thiết bị dù vẫn còn cổng USB trống.
+\end{itemize}
+
+Do đó, khi thiết kế hạ tầng kết nối cho Test-bed quy mô hàng trăm thiết bị, việc tính toán đồng thời cả \textbf{ngân sách endpoint}, \textbf{số thiết bị trên mỗi controller} và \textbf{số tầng hub} là điều kiện bắt buộc.
+
+\section{Mô hình OSI và vị trí đặt điểm giám sát}
+
+Mô hình OSI (\textit{Open Systems Interconnection}) chia quá trình truyền thông mạng thành 7 tầng độc lập gồm: Vật lý (\textit{Physical}), Liên kết dữ liệu (\textit{Data Link}), Mạng (\textit{Network}), Giao vận (\textit{Transport}), Phiên (\textit{Session}), Trình diễn (\textit{Presentation}) và Ứng dụng (\textit{Application}). Trong các hệ thống nhúng thực tế, các tầng này thường được ánh xạ gọn hơn vào mô hình TCP/IP (4 tầng) như minh họa ở Bảng~\ref{tab:osi_mapping}.
+
+\begin{table}[H]
+    \centering
+    \caption{Ánh xạ mô hình OSI sang ngăn xếp mạng trên ESP-IDF (Wi-Fi)}
+    \label{tab:osi_mapping}
+    \begin{tabular}{L{3.2cm} L{3.2cm} L{7.2cm}}
+        \toprule
+        \textbf{Tầng OSI} & \textbf{Tầng TCP/IP} & \textbf{Thành phần tương ứng trên ESP-IDF} \\
+        \midrule
+        Tầng 7 -- Application & \multirow{3}{*}{Application} & \multirow{3}{*}{Ứng dụng người dùng, Matter, DHCP, mDNS, SSDP} \\
+        Tầng 6 -- Presentation & & \\
+        Tầng 5 -- Session & & \\
+        \midrule
+        Tầng 4 -- Transport & Transport & lwIP (\textit{UDP/TCP sockets}) \\
+        \midrule
+        Tầng 3 -- Network & Internet & lwIP (\textit{IPv4, IPv6, ICMP, IGMP, ARP}) \\
+        \midrule
+        \multirow{2}{*}{Tầng 2 -- Data Link} & \multirow{2}{*}{Network Access} & \texttt{esp\_netif} / \texttt{wlanif} (\textbf{ranh giới Ethernet II -- điểm đặt hook}); \texttt{wpa\_supplicant} (EAPOL); lõi 802.11 MAC \\
+        \midrule
+        Tầng 1 -- Physical & Physical & Bộ thu phát vô tuyến 2.4~GHz (\textit{Wi-Fi / IEEE~802.15.4 PHY}) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Khi giám sát lưu lượng ngay trên nút mạng, việc chọn tầng đặt điểm đo quyết định trực tiếp đến loại thông tin quan sát được và chi phí xử lý:
+\begin{itemize}
+    \item \textbf{Tầng ứng dụng (socket):} chỉ thấy phần dữ liệu tải (\textit{payload}) của ứng dụng do chính chương trình đó gửi/nhận; bỏ sót toàn bộ giao thức nền như ARP, DHCP, EAPOL, IPv6 đa hướng.
+    \item \textbf{Ranh giới giao diện mạng -- trình điều khiển (\texttt{esp\_netif} $\leftrightarrow$ Wi-Fi driver):} thấy đầy đủ khung tin Ethernet II đã chuyển đổi từ lớp 802.11 (IPv4/UDP/TCP, ARP, DHCP, IPv6, EAPOL TX) trước khi đi xuống lớp mã nguồn đóng của trình điều khiển. Đây là vị trí thấp nhất có thể can thiệp sạch sẽ mà không làm suy giảm hoạt động mạng hay phải bật chế độ lắng nghe quảng bá (\textit{promiscuous mode}).
+    \item \textbf{Tầng MAC/PHY vô tuyến:} thấy thêm các khung quản lý 802.11 (\textit{beacon, probe, ACK}), tuy nhiên trên ESP32-C6 phần lõi MAC/PHY Wi-Fi được cung cấp dưới dạng thư viện nhị phân đóng (\textit{binary blobs}).
+\end{itemize}
+
+\section{Tiêu chuẩn Matter và các công nghệ truyền thông không dây}
+
+\subsection{Tổng quan về kiến trúc Matter}
+
+Matter là tiêu chuẩn kết nối tầng ứng dụng do Connectivity Standards Alliance (CSA) ban hành nhằm tạo mô hình giao tiếp thống nhất cho thiết bị nhà thông minh từ nhiều nhà sản xuất~\cite{csa_matter}. Matter hoạt động dựa trên nền tảng giao thức IP, cho phép tách biệt logic ứng dụng khỏi công nghệ truyền thông vật lý bên dưới.
+
+Kiến trúc phân tầng của Matter gồm các khối chính:
+\begin{itemize}
+    \item \textbf{Application Layer:} chứa chức năng thiết bị (đèn, công tắc, cảm biến) được chuẩn hóa qua các thuộc tính, lệnh và sự kiện.
+    \item \textbf{Data Model và Interaction Model:} định nghĩa cấu trúc dữ liệu thiết bị và cơ chế đọc/ghi/đăng ký theo dõi thuộc tính giữa các nút.
+    \item \textbf{Security và Message Layer:} đảm nhiệm xác thực thiết bị, mã hóa đầu-cuối và đóng gói thông điệp.
+    \item \textbf{Transport và Network Layer:} vận chuyển thông điệp trên UDP/TCP và nền tảng IPv4/IPv6.
+    \item \textbf{Link Layer:} sử dụng Wi-Fi, Thread hoặc Ethernet cho hoạt động thường ngày, cùng BLE cho quá trình cấu hình ban đầu (\textit{commissioning}).
+\end{itemize}
+
+\subsection{Wi-Fi (IEEE 802.11)}
+
+Wi-Fi dựa trên họ tiêu chuẩn IEEE~802.11~\cite{ieee80211}, hoạt động chủ yếu theo mô hình hạ tầng (\textit{Infrastructure Mode}), trong đó các thiết bị trạm (\textit{Station -- STA}) kết nối qua điểm truy cập trung tâm (\textit{Access Point -- AP}). Wi-Fi có băng thông lớn, tích hợp trực tiếp với hạ tầng mạng IP sẵn có và phù hợp với các thiết bị có nguồn cấp ổn định.
+
+Trong kiến trúc phần mềm ESP-IDF~\cite{esp_idf_docs}, ngăn xếp Wi-Fi được tổ chức từ trên xuống gồm: tầng ứng dụng (sử dụng BSD/lwIP socket) $\rightarrow$ ngăn xếp TCP/IP \texttt{lwIP}~\cite{lwip_docs} $\rightarrow$ lớp trừu tượng giao diện mạng \texttt{esp\_netif} (với bộ thích ứng \texttt{wlanif}) $\rightarrow$ lớp kết nối \texttt{wifi\_netif} và trình xác thực \texttt{wpa\_supplicant} $\rightarrow$ các thư viện tiền biên dịch lõi MAC/PHY (\texttt{libnet80211.a}, \texttt{libpp.a}, \texttt{libcore.a}).
+
+\subsection{Thread (IEEE 802.15.4 + IPv6/6LoWPAN)}
+
+Thread là giao thức mạng lưới (\textit{Mesh}) công suất thấp được thiết kế chuyên biệt cho IoT~\cite{thread_spec}. Thread sử dụng tiêu chuẩn IEEE~802.15.4~\cite{ieee802154} ở hai tầng PHY và MAC, kết hợp lớp thích ứng nén tiêu đề 6LoWPAN để hỗ trợ truyền thông IPv6 trực tiếp trên các gói tin có kích thước nhỏ (MTU vật lý 127~byte).
+
+Các vai trò chính trong mạng Thread gồm: \textit{Leader} (điều phối trạng thái mạng), \textit{Router} (chuyển tiếp gói tin mở rộng vùng phủ Mesh), \textit{End Device} (thiết bị đầu cuối tiết kiệm năng lượng giao tiếp qua Router cha) và \textit{Border Router} (OTBR -- kết nối mạng Thread với hạ tầng Wi-Fi/Ethernet bên ngoài). Trong hệ sinh thái ESP-IDF, Thread được triển khai dựa trên ngăn xếp mã nguồn mở \textit{OpenThread}.
+
+\subsection{Zigbee (IEEE 802.15.4 + NWK/APS/ZCL)}
+
+Zigbee cũng được xây dựng trên nền tảng vật lý và MAC của IEEE~802.15.4~\cite{ieee802154, zigbee_spec}, nhưng khác với Thread ở các tầng phía trên khi không dùng IP mà sử dụng kiến trúc riêng gồm: tầng mạng (\textit{Network Layer -- NWK}), lớp con hỗ trợ ứng dụng (\textit{Application Support Sublayer -- APS}) và thư viện cụm chức năng (\textit{Zigbee Cluster Library -- ZCL}).
+
+Các vai trò trong mạng Zigbee bao gồm: \textit{Coordinator} (khởi tạo và quản lý mạng), \textit{Router} (định tuyến chuyển tiếp dữ liệu) và \textit{End Device} (thiết bị đầu cuối). Cần lưu ý rằng Zigbee không được Matter hỗ trợ trực tiếp; để tích hợp thiết bị Zigbee vào hệ sinh thái Matter cần thông qua một cầu nối (\textit{Matter Bridge}) ánh xạ mô hình dữ liệu. Trong Test-bed, việc đưa Zigbee song song với Thread cho phép tận dụng chung phần cứng vô tuyến IEEE~802.15.4 và mở rộng phạm vi nghiên cứu đa giao thức.
+
+\subsection{So sánh đặc điểm ba giao thức}
+
+Bảng~\ref{tab:protocol_comparison} tổng hợp những khác biệt cơ bản giữa ba công nghệ kết nối không dây được xem xét trong đồ án.
+
+\begin{table}[H]
+    \centering
+    \caption{So sánh đặc điểm các công nghệ kết nối Wi-Fi, Thread và Zigbee}
+    \label{tab:protocol_comparison}
+    \begin{tabular}{L{3.6cm} L{3.4cm} L{3.6cm} L{3.4cm}}
+        \toprule
+        \textbf{Tiêu chí} & \textbf{Wi-Fi} & \textbf{Thread} & \textbf{Zigbee} \\
+        \midrule
+        Chuẩn nền tảng (PHY/MAC) & IEEE~802.11 & IEEE~802.15.4 & IEEE~802.15.4 \\
+        Cấu trúc mạng (Topology) & Infrastructure / Star & Mesh & Star / Mesh / Tree \\
+        Giao thức tầng mạng & IPv4 / IPv6 & IPv6 / 6LoWPAN & Zigbee NWK \\
+        Ngăn xếp trên ESP-IDF & lwIP + \texttt{esp\_wifi} & OpenThread & ESP-Zigbee SDK \\
+        Mức tiêu thụ năng lượng & Tương đối cao & Thấp & Thấp \\
+        Matter hỗ trợ trực tiếp & Có & Có & Không (qua Bridge) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Kiến trúc gói tin}
+
+Để giải mã và kiểm chứng dữ liệu thu thập tại các điểm đo, cần nắm rõ cấu trúc khung tin (\textit{frame}) ở từng họ giao thức.
+
+\subsection{Khung tin Ethernet II và các giao thức tầng trên (ranh giới Wi-Fi)}
+
+Khi đi qua ranh giới \texttt{esp\_netif} $\leftrightarrow$ Wi-Fi driver trên ESP-IDF, các gói dữ liệu được trình điều khiển chuyển đổi sang định dạng khung Ethernet II với độ dài tối đa tiêu chuẩn 1\,514~byte (chưa gồm FCS):
+\begin{itemize}
+    \item \textbf{MAC đích (6~byte) và MAC nguồn (6~byte):} định danh thiết bị gửi và nhận trong mạng cục bộ (bao gồm địa chỉ đơn hướng, quảng bá \texttt{FF:FF:FF:FF:FF:FF} và đa hướng).
+    \item \textbf{EtherType (2~byte):} xác định giao thức tầng trên như IPv4 (\texttt{0x0800}), ARP (\texttt{0x0806}), IPv6 (\texttt{0x86DD}), EAPOL (\texttt{0x888E} -- dùng cho quá trình bắt tay xác thực WPA2/WPA3 4 bước).
+    \item \textbf{Tải dữ liệu (Payload, 46--1\,500~byte):} ví dụ gói UDP trong thí nghiệm có tải ứng dụng 128~byte sẽ tạo thành khung Ethernet dài tổng cộng $14 + 20 + 8 + 128 = 170$~byte (14~byte tiêu đề Ethernet, 20~byte tiêu đề IPv4, 8~byte tiêu đề UDP và 128~byte dữ liệu).
+\end{itemize}
+
+\subsection{Khung tin IEEE 802.15.4 (dùng chung cho Thread và Zigbee)}
+
+Ở tầng PHY/MAC của cả Thread và Zigbee, đơn vị dữ liệu giao thức MAC (MPDU) nằm trong tải dịch vụ vật lý (PSDU) có kích thước tối đa 127~byte, bao gồm:
+\begin{itemize}
+    \item \textbf{MAC Header (MHR):} chứa trường điều khiển khung (\textit{Frame Control}), số thứ tự (\textit{Sequence Number}) và thông tin địa chỉ PAN ID/nguồn/đích (địa chỉ ngắn 16-bit hoặc mở rộng 64-bit).
+    \item \textbf{MAC Payload:} chứa tiêu đề 6LoWPAN/IPv6 (với Thread) hoặc tiêu đề NWK/APS/ZCL (với Zigbee) cùng dữ liệu ứng dụng.
+    \item \textbf{MAC Footer (MFR -- FCS, 2~byte):} chuỗi kiểm tra dư vòng CRC-16 phục vụ phát hiện lỗi truyền dẫn.
+\end{itemize}
+
+Một đặc điểm quan trọng khi thu thập gói tin IEEE~802.15.4 là bộ thu phát vô tuyến thường cung cấp kèm các siêu dữ liệu vật lý như chỉ số cường độ tín hiệu thu (\textit{RSSI}) và chỉ số chất lượng liên kết (\textit{LQI}).
+
+\section{Nền tảng FreeRTOS và kiến trúc bộ nhớ vi điều khiển}
+
+\subsection{Lập lịch ưu tiên cố định và Idle Hook trong FreeRTOS}
+
+ESP-IDF vận hành trên nền nhân hệ điều hành thời gian thực FreeRTOS~\cite{freertos_ref} với cơ chế lập lịch ưu tiên cố định (\textit{preemptive priority-based scheduling}). Tại mọi thời điểm, bộ lập lịch luôn trao quyền CPU cho tác vụ (\textit{task}) ở trạng thái sẵn sàng có độ ưu tiên số lớn nhất.
+
+Tác vụ \texttt{IDLE} (trên vi xử lý đơn nhân như ESP32-C6 gọi là \texttt{IDLE0}) có độ ưu tiên thấp nhất bằng \textbf{0} và chỉ được chạy khi không còn tác vụ người dùng hay hệ thống nào khác cần CPU. FreeRTOS hỗ trợ hàm móc khi rảnh (\textit{Idle Hook}) được đăng ký qua \texttt{esp\_register\_freertos\_idle\_hook()}:
+\begin{itemize}
+    \item Nếu hàm trả về \texttt{false}, \texttt{IDLE0} sẽ gọi lại hàm ngay trong vòng lặp kế tiếp mà không phải chờ nhịp \textit{tick} tiếp theo (phù hợp để rút liên tục dữ liệu đang tồn trong bộ đệm vòng).
+    \item Nếu hàm trả về \texttt{true}, \texttt{IDLE0} cho phép CPU thực thi lệnh chờ ngắt (\texttt{WFI}) để tiết kiệm năng lượng khi không có dữ liệu cần đẩy ra máy tính.
+\end{itemize}
+
+\subsection{Bộ nhớ Flash qua I-cache so với IRAM và bộ đếm chu kỳ}
+
+Trên vi điều khiển ESP32-C6 (nhân RISC-V 32-bit đơn nhân, xung nhịp 160~MHz), mã lệnh mặc định được lưu trên bộ nhớ Flash ngoài và nạp qua bộ nhớ đệm lệnh (\textit{I-cache}, dung lượng tối đa 16~KB dùng chung với ngăn xếp Wi-Fi và lwIP)~\cite{esp32c6_datasheet}. Khi xảy ra hiện tượng trượt bộ nhớ đệm (\textit{I-cache miss}), CPU phải tạm dừng để đọc lại dòng lệnh từ Flash qua giao tiếp SPI, tạo ra độ trễ rời rạc cỡ vài micro-giây.
+
+Ngược lại, các hàm được đánh dấu thuộc tính \texttt{IRAM\_ATTR} sẽ được trình liên kết đặt trực tiếp vào vùng bộ nhớ \texttt{.iram0.text} trong SRAM nội bộ, cho phép thực thi ổn định và gần như tất định theo từng chu kỳ xung nhịp. Để đo chính xác chi phí thời gian của đoạn mã ngắn này (ở thang micro-giây và nano-giây), đồ án sử dụng trực tiếp bộ đếm chu kỳ phần cứng của CPU (\textit{cycle counter}): ở xung nhịp $f_{\mathrm{CPU}} = 160$~MHz, mỗi chu kỳ tương ứng đúng:
+\begin{equation}
+    T_{\mathrm{cycle}} = \frac{1}{160 \times 10^6\text{ Hz}} = 6{,}25\text{ ns}.
+\end{equation}
+So với việc gọi hàm định thời độ phân giải cao từ phần mềm, đọc thanh ghi đếm chu kỳ chỉ tốn một lệnh hợp ngữ duy nhất, nhờ đó giảm thiểu sai số phép đo.

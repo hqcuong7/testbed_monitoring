@@ -1,0 +1,98 @@
+\renewcommand*\contentsname{MỤC LỤC}
+
+\titlecontents{chapter}
+    [-0.5cm]
+    {\bfseries\vspace{0.3cm}}
+    {{\bfseries \hspace{1cm} CHƯƠNG \thecontentslabel.{}\ }}
+    {}
+    {\titlerule*[1pc]{}\contentspage}
+
+\titlecontents{section}
+    [-0.5cm]
+    {\vspace{0.2cm}}
+    {\hspace{1cm} \thecontentslabel{ } \ }
+    {}
+    {\titlerule*[1pc]{.}\contentspage}
+
+\titlecontents{subsection}
+    [0.5cm]
+    {\vspace{0.15cm}}
+    {\hspace{1cm} \thecontentslabel{ } \ }
+    {}
+    {\titlerule*[1pc]{.}\contentspage}
+
+% Tạo mục lục tự động
+\addtocontents{toc}{\protect\thispagestyle{empty}}
+\tableofcontents
+\thispagestyle{empty}
+\cleardoublepage
+
+% LIST OF SYMBOLS AND ABBREVIATIONS
+\pagenumbering{roman}
+\chapter*{DANH MỤC KÝ HIỆU VÀ CHỮ VIẾT TẮT}
+\phantomsection
+\addcontentsline{toc}{chapter}{\numberline{} DANH MỤC KÝ HIỆU VÀ CHỮ VIẾT TẮT}
+
+\begin{longtable}{ L{2.4cm} L{11.0cm} }
+    AP      & Access Point (Điểm truy cập không dây) \\
+    APS     & Application Support Sublayer (Lớp con hỗ trợ ứng dụng Zigbee) \\
+    ARP     & Address Resolution Protocol (Giao thức phân giải địa chỉ) \\
+    BLE     & Bluetooth Low Energy \\
+    CAS     & Compare-And-Swap (Phép toán nguyên tử so sánh và hoán đổi) \\
+    CSA     & Connectivity Standards Alliance \\
+    CSV     & Comma-Separated Values (Định dạng tệp giá trị phân cách dấu phẩy) \\
+    DHCP    & Dynamic Host Configuration Protocol \\
+    EAPOL   & Extensible Authentication Protocol over LAN \\
+    EP      & USB Endpoint (Điểm cuối truyền thông USB) \\
+    ESP-IDF & Espressif IoT Development Framework \\
+    FCS     & Frame Check Sequence (Chuỗi kiểm tra lỗi khung tin) \\
+    IoT     & Internet of Things (Internet vạn vật) \\
+    IRAM    & Instruction RAM (Bộ nhớ lệnh truy cập ngẫu nhiên) \\
+    ISR     & Interrupt Service Routine (Trình phục vụ ngắt) \\
+    LQI     & Link Quality Indicator (Chỉ số chất lượng liên kết) \\
+    lwIP    & Lightweight IP Stack \\
+    MAC     & Medium Access Control (Lớp điều khiển truy nhập môi trường) \\
+    MPDU    & MAC Protocol Data Unit (Đơn vị dữ liệu giao thức lớp MAC) \\
+    NWK     & Network Layer (Lớp mạng Zigbee) \\
+    OSI     & Open Systems Interconnection (Mô hình kết nối hệ thống mở) \\
+    OTBR    & OpenThread Border Router \\
+    PAN     & Personal Area Network (Mạng vùng cá nhân) \\
+    PCAP    & Packet Capture (Định dạng tệp lưu trữ gói tin) \\
+    PCIe    & Peripheral Component Interconnect Express \\
+    PHY     & Physical Layer (Lớp vật lý) \\
+    PSDU    & PHY Service Data Unit (Đơn vị dữ liệu dịch vụ lớp vật lý) \\
+    RISC-V  & Reduced Instruction Set Computer -- Five \\
+    RSSI    & Received Signal Strength Indicator (Chỉ số cường độ tín hiệu thu) \\
+    RTOS    & Real-Time Operating System (Hệ điều hành thời gian thực) \\
+    RX      & Receive (Chiều nhận dữ liệu) \\
+    SDK     & Software Development Kit (Bộ công cụ phát triển phần mềm) \\
+    SoC     & System on Chip (Hệ thống trên một vi mạch) \\
+    STA     & Station (Thiết bị trạm trong mạng Wi-Fi) \\
+    TX      & Transmit (Chiều truyền dữ liệu) \\
+    UART    & Universal Asynchronous Receiver--Transmitter \\
+    UDP     & User Datagram Protocol \\
+    USB     & Universal Serial Bus \\
+    WLAN    & Wireless Local Area Network (Mạng cục bộ không dây) \\
+    xHCI    & eXtensible Host Controller Interface \\
+    ZCL     & Zigbee Cluster Library (Thư viện cụm chức năng Zigbee) \\
+\end{longtable}
+
+\newpage
+
+% LIST OF FIGURES
+{\let\oldnumberline\numberline
+\renewcommand{\numberline}{Hình~\oldnumberline}
+\listoffigures}
+
+\phantomsection
+\addcontentsline{toc}{chapter}{\numberline{} DANH MỤC HÌNH VẼ}
+
+\newpage
+
+% LIST OF TABLES
+{\let\oldnumberline\numberline
+\renewcommand{\numberline}{Bảng~\oldnumberline}
+\listoftables}
+
+\phantomsection
+\addcontentsline{toc}{chapter}{\numberline{} DANH MỤC BẢNG BIỂU}

@@ -1,0 +1,107 @@
+\begin{tikzpicture}[
+    node distance=0.8cm and 0.6cm,
+    every node/.style={font=\footnotesize},
+    pc/.style={draw, rounded corners=2pt, fill=blue!10, minimum width=2.4cm, minimum height=0.75cm, align=center, font=\footnotesize\bfseries},
+    pcie/.style={draw, rounded corners=2pt, fill=cyan!10, minimum width=2.2cm, minimum height=0.7cm, align=center},
+    hub/.style={draw, rounded corners=2pt, fill=orange!12, minimum width=1.95cm, minimum height=0.7cm, align=center, font=\scriptsize},
+    esp/.style={draw, rounded corners=1.5pt, fill=green!12, minimum width=0.92cm, minimum height=0.55cm, align=center, font=\scriptsize},
+    arr/.style={-{Stealth[length=2mm]}, thick}
+]
+    % ===== PC 1 =====
+    \node[pc] (pc1) at (0,0) {PC 1\\(Host / Giám sát)};
+    \node[pcie] (pcie1) at (-2.9,-1.25) {PCIe Card 1\\(4$\times$ uPD720202)};
+    \node[pcie] (pcie2) at (0,-1.25) {PCIe Card 2\\(4$\times$ uPD720202)};
+    \node[pcie] (pcie3) at (2.9,-1.25) {PCIe Card 3\\(4$\times$ uPD720202)};
+
+    \draw[arr] (pc1.south) -- ++(0,-0.25) -| (pcie1.north);
+    \draw[arr] (pc1.south) -- (pcie2.north);
+    \draw[arr] (pc1.south) -- ++(0,-0.25) -| (pcie3.north);
+
+    \node[hub] (h1a) at (-3.95,-2.55) {USB Hub 1\\(10 cổng)};
+    \node[hub] (h1b) at (-1.85,-2.55) {USB Hub 4\\(10 cổng)};
+    \node[hub] (h3a) at (1.85,-2.55) {USB Hub 9\\(10 cổng)};
+    \node[hub] (h3b) at (3.95,-2.55) {USB Hub 12\\(10 cổng)};
+
+    \draw[arr] (pcie1.south) -- ++(0,-0.25) -| (h1a.north);
+    \draw[arr] (pcie1.south) -- ++(0,-0.25) -| (h1b.north);
+    \draw[arr] (pcie3.south) -- ++(0,-0.25) -| (h3a.north);
+    \draw[arr] (pcie3.south) -- ++(0,-0.25) -| (h3b.north);
+    \draw[dotted, thick] (h1a.east) -- (h1b.west);
+    \draw[dotted, thick] (pcie1.east) -- (pcie2.west);
+    \draw[dotted, thick] (pcie2.east) -- (pcie3.west);
+    \draw[dotted, thick] (h3a.east) -- (h3b.west);
+    \node[font=\scriptsize\itshape, text=gray!70!black] at (0,-2.55) {(Hub 5--8)};
+    \draw[dashed, gray] (pcie2.south) -- (0,-2.25);
+
+    \node[esp] (e1a) at (-4.42,-3.65) {C6};
+    \node[esp] (e1b) at (-3.48,-3.65) {C6};
+    \draw[dotted, thick] (e1a.east) -- (e1b.west);
+    \draw[arr] (h1a.south) -| (e1a.north);
+    \draw[arr] (h1a.south) -| (e1b.north);
+
+    \node[esp] (e2a) at (-2.32,-3.65) {C6};
+    \node[esp] (e2b) at (-1.38,-3.65) {C6};
+    \draw[dotted, thick] (e2a.east) -- (e2b.west);
+    \draw[arr] (h1b.south) -| (e2a.north);
+    \draw[arr] (h1b.south) -| (e2b.north);
+
+    \node[esp] (e3a) at (1.38,-3.65) {C6};
+    \node[esp] (e3b) at (2.32,-3.65) {C6};
+    \draw[dotted, thick] (e3a.east) -- (e3b.west);
+    \draw[arr] (h3a.south) -| (e3a.north);
+    \draw[arr] (h3a.south) -| (e3b.north);
+
+    \node[esp] (e4a) at (3.48,-3.65) {C6};
+    \node[esp] (e4b) at (4.42,-3.65) {C6};
+    \draw[dotted, thick] (e4a.east) -- (e4b.west);
+    \draw[arr] (h3b.south) -| (e4a.north);
+    \draw[arr] (h3b.south) -| (e4b.north);
+
+    \node[font=\scriptsize, text=gray!80!black] at (0,-4.22) {Cụm thiết bị ESP32-C6 nhánh PC 1 (tối đa 120 cổng qua 12 hub $\times$ 10 cổng)};
+
+    % ===== PC 2 =====
+    \node[pc] (pc2) at (0,-5.2) {PC 2\\(Host / Giám sát)};
+    \node[pcie] (pcie4) at (-2.3,-6.45) {PCIe Card 4\\(4$\times$ uPD720202)};
+    \node[pcie] (pcie5) at (2.3,-6.45) {PCIe Card 5\\(4$\times$ uPD720202)};
+
+    \draw[arr] (pc2.south) -- ++(0,-0.25) -| (pcie4.north);
+    \draw[arr] (pc2.south) -- ++(0,-0.25) -| (pcie5.north);
+
+    \node[hub] (h4a) at (-3.45,-7.75) {USB Hub 13\\(10 cổng)};
+    \node[hub] (h4b) at (-1.15,-7.75) {USB Hub 16\\(10 cổng)};
+    \node[hub] (h5a) at (1.15,-7.75) {USB Hub 17\\(10 cổng)};
+    \node[hub] (h5b) at (3.45,-7.75) {USB Hub 19/20*\\(10 cổng)};
+
+    \draw[arr] (pcie4.south) -- ++(0,-0.25) -| (h4a.north);
+    \draw[arr] (pcie4.south) -- ++(0,-0.25) -| (h4b.north);
+    \draw[arr] (pcie5.south) -- ++(0,-0.25) -| (h5a.north);
+    \draw[arr] (pcie5.south) -- ++(0,-0.25) -| (h5b.north);
+    \draw[dotted, thick] (h4a.east) -- (h4b.west);
+    \draw[dotted, thick] (h5a.east) -- (h5b.west);
+
+    \node[esp] (e5a) at (-3.92,-8.85) {C6};
+    \node[esp] (e5b) at (-2.98,-8.85) {C6};
+    \draw[dotted, thick] (e5a.east) -- (e5b.west);
+    \draw[arr] (h4a.south) -| (e5a.north);
+    \draw[arr] (h4a.south) -| (e5b.north);
+
+    \node[esp] (e6a) at (-1.62,-8.85) {C6};
+    \node[esp] (e6b) at (-0.68,-8.85) {C6};
+    \draw[dotted, thick] (e6a.east) -- (e6b.west);
+    \draw[arr] (h4b.south) -| (e6a.north);
+    \draw[arr] (h4b.south) -| (e6b.north);
+
+    \node[esp] (e7a) at (0.68,-8.85) {C6};
+    \node[esp] (e7b) at (1.62,-8.85) {C6};
+    \draw[dotted, thick] (e7a.east) -- (e7b.west);
+    \draw[arr] (h5a.south) -| (e7a.north);
+    \draw[arr] (h5a.south) -| (e7b.north);
+
+    \node[esp] (e8a) at (2.98,-8.85) {C6};
+    \node[esp] (e8b) at (3.92,-8.85) {C6};
+    \draw[dotted, thick] (e8a.east) -- (e8b.west);
+    \draw[arr] (h5b.south) -| (e8a.north);
+    \draw[arr] (h5b.south) -| (e8b.north);
+
+    \node[font=\scriptsize, text=gray!80!black] at (0,-9.42) {Cụm thiết bị ESP32-C6 nhánh PC 2 (*cần 20 hub để đủ 200 cổng vật lý)};
+\end{tikzpicture}

@@ -1,0 +1,133 @@
+% ĐẠI HỌC BÁCH KHOA HÀ NỘI
+% Trường Điện - Điện tử
+% Khoa Tự động hoá
+%
+% MẪU SOẠN THẢO ĐỒ ÁN
+
+% Phiên bản bổ sung ghi chú sửa đổi, kế hoạch thực hiện và biên bản cuộc họp theo mẫu của thầy Nguyễn Quốc Cường - Sensor Lab.
+% Chỉnh sửa: Nguyễn Thành Long EETN K66 - RF3I Sensor Lab.
+
+%%--------------------------------------------------%%
+
+\documentclass{thesis}
+% \usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc} % Font Vietnamese
+\usepackage{graphicx} % Figure
+\usepackage{float} % Set position figure or table
+\usepackage{mathptmx} % select font Times New Roman
+\usepackage{geometry} % Set parameters paper
+\usepackage{indentfirst} % Indent first line
+\usepackage[table]{xcolor} % Color & table color
+\usepackage[fontsize=13pt]{scrextend} % set font size = 13pt
+\usepackage[protrusion=false]{microtype}
+\usepackage{multicol}
+
+\usepackage{amsmath} % for math equation
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Cấu hình hiển thị mã nguồn
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black}\bfseries,
+    commentstyle=\color{green!45!black}\itshape,
+    stringstyle=\color{red!60!black},
+    backgroundcolor=\color{gray!5},
+    tabsize=4,
+    showstringspaces=false,
+    xleftmargin=1.5em,
+    framexleftmargin=1.2em
+}
+
+% Kiểu cột căn lề cho bảng
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%% START DOCUMENT %%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+% CREATE COVER PAGE
+\input{General/Cover_page}
+\newpage
+
+% THESIS TASK
+\input{General/Thesis_task}
+\newpage
+
+% THANKS
+\input{General/Acknowledgement}
+\newpage
+
+% SUMMARY PART
+\input{General/Abstract}
+\newpage
+
+% TABLE OF CONTENT
+\input{General/Table_of_contents}
+\newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%% Using for draft report version %%%%%%%%%%%%%%%%
+
+\pagenumbering{arabic} % numbering: 1,2,3,...
+
+%% --------------------------------------------------%%
+%------------CHAPTER 1--------------------------------%
+%% --------------------------------------------------%%
+\input{Contents/1_Introduction}
+\newpage
+
+%% --------------------------------------------------%%
+%------------CHAPTER 2--------------------------------%
+%% --------------------------------------------------%%
+\input{Contents/2_Theoritical_Basis}
+\newpage
+
+%% --------------------------------------------------%%
+%------------CHAPTER 3--------------------------------%
+%% --------------------------------------------------%%
+\input{Contents/3_Methodology}
+\newpage
+
+%% --------------------------------------------------%%
+%------------CHAPTER 4--------------------------------%
+%% --------------------------------------------------%%
+\input{Contents/4_Simulation_results}
+\newpage
+
+%% --------------------------------------------------%%
+%------------CHAPTER 5--------------------------------%
+%% --------------------------------------------------%%
+\input{Contents/5_Conclusion}
+\newpage
+
+%% --------------------------------------------------%%
+%------------REFERENCES-------------------------------%
+%% --------------------------------------------------%%
+\phantomsection\addcontentsline{toc}{chapter}{\numberline {}TÀI LIỆU THAM KHẢO}
+\bibliography{citation}
+\newpage
+
+%% --------------------------------------------------%%
+%------------APPENDIX---------------------------------%
+%% --------------------------------------------------%%
+\input{Contents/Appendix}
+
+\end{document}
+%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%% END DOCUMENT %%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%

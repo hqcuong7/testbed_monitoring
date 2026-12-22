@@ -1,0 +1,79 @@
+\chapter{GIỚI THIỆU CHUNG}
+
+Trong chương này, đồ án trình bày bối cảnh phát triển của hệ thống Internet of Things (IoT) và bài toán giám sát mạng trên các hệ thống kiểm thử (\textit{Test-bed}) đa giao thức hỗ trợ tiêu chuẩn Matter. Trên cơ sở đó, chương xác định phát biểu bài toán, mục tiêu nghiên cứu, phạm vi thực hiện của đề tài cũng như bố cục tổng thể của báo cáo.
+
+\section{Bối cảnh và động lực nghiên cứu}
+
+\subsection{Tổng quan về hệ thống IoT và xu hướng thống nhất}
+
+Internet of Things (IoT) là một trong những hướng phát triển trọng tâm của công nghệ thông tin và tự động hóa hiện đại. Hệ thống IoT bao gồm tập hợp các thiết bị vật lý được tích hợp cảm biến, bộ vi xử lý và khả năng kết nối mạng, cho phép thu thập dữ liệu, trao đổi thông tin và tương tác với môi trường xung quanh thông qua mạng nội bộ hoặc Internet.
+
+Một hệ thống IoT điển hình thường gồm bốn thành phần chính:
+\begin{itemize}
+    \item \textbf{Thiết bị đầu cuối (End Devices):} cảm biến, công tắc, đèn thông minh, bộ điều khiển và các thiết bị điện tử thực hiện đo lường hoặc chấp hành.
+    \item \textbf{Hạ tầng kết nối mạng (Network Infrastructure):} phương tiện truyền thông giữa các thiết bị và bộ quản lý thông qua Wi-Fi, Bluetooth Low Energy (BLE), Thread, Zigbee hoặc Ethernet.
+    \item \textbf{Bộ điều phối và quản lý (Controller/Gateway):} quản lý thiết bị, định tuyến, điều phối hoạt động và trao đổi dữ liệu giữa các thành phần.
+    \item \textbf{Hệ thống xử lý và giám sát (Monitoring System):} thu thập, lưu trữ, phân tích dữ liệu và cung cấp giao diện theo dõi, điều khiển.
+\end{itemize}
+
+Sự bùng nổ của nhà thông minh kéo theo tình trạng phân mảnh hệ sinh thái: các nhà sản xuất sử dụng nền tảng phần cứng, giao thức truyền thông và phần mềm điều khiển khác nhau. Trước nhu cầu liên thông thiết bị, tiêu chuẩn Matter~\cite{csa_matter} do Connectivity Standards Alliance (CSA) phát triển được đề xuất như một lớp giao tiếp ứng dụng thống nhất hoạt động phía trên hạ tầng IP (Wi-Fi, Thread, Ethernet), trong khi Zigbee vẫn tồn tại rộng rãi và thường được tích hợp thông qua cầu nối (\textit{Matter Bridge}).
+
+\subsection{Vấn đề sử dụng và giám sát mạng trên Test-bed}
+
+Để phát triển, kiểm thử độ ổn định và đánh giá hiệu năng của các thiết bị IoT đa giao thức, việc xây dựng một hệ thống kiểm thử (\textit{Test-bed}) có kiểm soát là hết sức cần thiết. Một Test-bed không chỉ mô phỏng đồng thời nhiều thiết bị đầu cuối mà còn phải quan sát được hoạt động truyền nhận gói tin (TX/RX), phát hiện lỗi kết nối, hiện tượng mất gói và đánh giá hiệu năng trong quá trình vận hành dài hạn.
+
+Trong thực tế, việc giám sát lưu lượng không dây thường gặp hai nhóm khó khăn chính:
+\begin{itemize}
+    \item \textbf{Hạn chế của thiết bị bắt gói ngoài (\textit{external sniffer}):} các bộ sniffer hoạt động ở chế độ lắng nghe quảng bá (\textit{promiscuous mode}) dễ bỏ sót gói tin do nhiễu kênh vô tuyến, suy hao đường truyền hoặc khác biệt vị trí vật lý; đồng thời khó triển khai đồng bộ khi số lượng thiết bị tăng lên hàng chục đến hàng trăm nút.
+    \item \textbf{Rủi ro can thiệp khi giám sát ngay trên nút (\textit{in-node monitoring}):} nếu nhúng trực tiếp chức năng thu thập và gửi log vào vi điều khiển có tài nguyên hạn chế (bộ nhớ RAM nhỏ, một nhân xử lý, bộ nhớ đệm lệnh chia sẻ với ngăn xếp mạng), thao tác sao chép và truyền log qua UART/USB có thể làm tăng độ trễ xử lý khung tin, gây trượt gói hoặc ảnh hưởng ngược lại đến hoạt động truyền thông chính của thiết bị.
+\end{itemize}
+
+Do đó, cần có một kiến trúc Test-bed thống nhất từ tầng phần cứng, hạ tầng cấp nguồn/kết nối cho đến cơ chế phần mềm giám sát ngay trên nút có độ trễ thấp, tính tất định cao và mức can thiệp tối thiểu.
+
+\section{Phát biểu bài toán}
+
+Đề tài đặt ra yêu cầu: \textit{``Thiết kế nền tảng phần cứng, kiến trúc tổng thể và hạ tầng cấp nguồn/kết nối cho Test-bed đa giao thức Matter''}.
+
+Cụ thể, hệ thống cần xây dựng một nền tảng phần cứng và kiến trúc Test-bed thống nhất, có khả năng mô phỏng đồng thời nhiều thiết bị IoT/Matter hoạt động trên ba công nghệ truyền thông không dây khác nhau (Wi-Fi, Thread và Zigbee), đi kèm phương án cấp nguồn, hạ tầng kết nối và tổ chức mạng phù hợp để có thể mở rộng quy mô lên đến \textbf{200 thiết bị mô phỏng} trong các giai đoạn phát triển tiếp theo.
+
+Các câu hỏi cốt lõi cần giải quyết trong đồ án bao gồm:
+\begin{enumerate}
+    \item Nền tảng phần cứng (vi điều khiển/SoC) nào đáp ứng tốt nhất yêu cầu đa giao thức, chi phí hợp lý và cho phép can thiệp sâu vào ngăn xếp truyền thông để thu thập gói tin?
+    \item Kiến trúc kết nối, phương án cấp nguồn và phân bổ thiết bị nào cho phép ghép nối tới 200 thiết bị mô phỏng về máy tính quản lý mà vẫn đảm bảo tuân thủ giới hạn \textit{USB endpoint}, số thiết bị trên mỗi bộ điều khiển và tính ổn định lâu dài?
+    \item Kiến trúc phần mềm giám sát ngay trên nút nào giúp thu thập gói tin TX/RX, đo đạc chính xác thời gian can thiệp và chỉ đẩy dữ liệu về máy tính khi hệ thống rảnh, tránh ảnh hưởng tới tác vụ truyền tin chính?
+\end{enumerate}
+
+\section{Mục tiêu và phạm vi nghiên cứu}
+
+Hệ thống giám sát của Test-bed được cấu thành từ hai thành phần chính là \textbf{nền tảng Test-bed phần cứng} và \textbf{bộ công cụ phần mềm giám sát}. Các mục tiêu cụ thể gồm:
+
+\begin{itemize}
+    \item \textbf{Về nền tảng phần cứng và hạ tầng kết nối:}
+    \begin{itemize}
+        \item Khảo sát, xây dựng tiêu chí đánh giá và lựa chọn dòng SoC phù hợp làm nền tảng Test-bed thống nhất (ESP32-C6).
+        \item Phân tích giới hạn \textit{USB endpoint} của thiết bị và bộ điều khiển máy chủ (PCIe USB~3.0), đề xuất phương án kết nối và cấp nguồn hướng tới quy mô 200 thiết bị.
+    \end{itemize}
+    \item \textbf{Về nền tảng phần mềm và công cụ giám sát:}
+    \begin{itemize}
+        \item Phân tích kiến trúc ngăn xếp phần mềm trên ESP-IDF v6.1 để xác định vị trí đặt điểm chặn gói tin (\textit{packet hook}) ở ranh giới thấp nhất có mã nguồn mở khả dụng cho Wi-Fi, đồng thời định hướng mở rộng sang Thread và Zigbee.
+        \item Thiết kế và triển khai cơ chế \textit{in-node frame monitoring} trên ESP32-C6 với mức can thiệp tối thiểu: sao chép khung tin vào bộ đệm vòng tĩnh không khóa (\textit{lock-free ring buffer}), tối ưu trong \texttt{IRAM}, đẩy dữ liệu qua UART chỉ khi CPU rảnh bằng \textit{FreeRTOS Idle Hook}.
+        \item Xây dựng công cụ phía máy tính (Python) để thu thập log, giải mã và tính toán thời gian từ cặp giá trị bộ đếm chu kỳ thô (\textit{cycle counter}), kiểm tra tính liên tục của dữ liệu, xuất tệp CSV/PCAP và phân tích bằng Wireshark.
+    \end{itemize}
+\end{itemize}
+
+\textbf{Phạm vi thực hiện của báo cáo:}
+\begin{itemize}
+    \item \textit{Thiết kế tổng thể:} khảo sát phần cứng, lý thuyết ba giao thức Wi-Fi/Thread/Zigbee, kiến trúc hạ tầng kết nối và cấp nguồn hướng tới 200 thiết bị.
+    \item \textit{Triển khai và đo kiểm thực tế:} tập trung hoàn chỉnh nguyên mẫu \textit{in-node frame monitoring} trên \textbf{một nút ESP32-C6} chạy ESP-IDF v6.1 với giao thức \textbf{Wi-Fi}, bao gồm kiểm chứng giả thiết \texttt{IRAM\_ATTR}, tối ưu \textit{Idle Hook} ở mức ưu tiên 0, nâng cấp đường truyền UART 921600~baud và kiểm thử tải cao TX/RX đan xen. Việc triển khai \textit{hook} thực tế cho Thread/Zigbee và lắp ráp quy mô lớn 200 nút thuộc định hướng phát triển ở giai đoạn tiếp theo.
+\end{itemize}
+
+\section{Bố cục báo cáo}
+
+Báo cáo được tổ chức thành năm chương:
+\begin{itemize}
+    \item \textbf{Chương 1 -- Giới thiệu chung:} trình bày bối cảnh, phát biểu bài toán, mục tiêu và phạm vi nghiên cứu.
+    \item \textbf{Chương 2 -- Cơ sở lý thuyết:} trình bày lý thuyết \textit{USB endpoint}, mô hình OSI, tiêu chuẩn Matter, kiến trúc ngăn xếp và cấu trúc gói tin của Wi-Fi/Thread/Zigbee, cùng kiến thức nền về lập lịch FreeRTOS và bộ nhớ IRAM/I-cache.
+    \item \textbf{Chương 3 -- Thiết kế kiến trúc tổng thể Test-bed và hệ thống giám sát:} trình bày khảo sát và lựa chọn ESP32-C6, thiết kế hạ tầng PCIe/USB Hub/cấp nguồn, kiến trúc phần mềm ESP-IDF, cơ chế \textit{Packet Hook} dùng \texttt{--wrap}, bộ đệm vòng tĩnh, \textit{Idle Hook} và công cụ phân tích PCAP/Wireshark.
+    \item \textbf{Chương 4 -- Kết quả thực hiện và đánh giá:} trình bày thiết lập thực nghiệm, kiểm chứng các loại khung tin bắt được, phân tích A/B \texttt{IRAM\_ATTR} đối với độ trễ và \textit{jitter}, và đánh giá độ ổn định dưới tải cao đan xen TX/RX.
+    \item \textbf{Chương 5 -- Kết luận và hướng phát triển:} tổng kết các kết quả đạt được, chỉ ra hạn chế còn tồn tại và đề xuất hướng hoàn thiện tiếp theo.
+\end{itemize}

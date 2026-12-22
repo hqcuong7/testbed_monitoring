@@ -1,0 +1,32 @@
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+
+Chương này tổng kết những kết quả chính đã đạt được trong quá trình thực hiện Đồ án II, chỉ ra các mặt còn hạn chế và đề xuất hướng hoàn thiện cụ thể cho giai đoạn tiếp theo.
+
+\section{Tổng kết kết quả đạt được}
+
+Đồ án đã hoàn thành việc xây dựng nền tảng thiết kế tổng thể và kiểm chứng thực nghiệm nguyên mẫu giám sát gói tin ngay trên nút mạng:
+\begin{enumerate}
+    \item \textbf{Thiết kế nền tảng phần cứng và hạ tầng kết nối:} khảo sát và lựa chọn ESP32-C6 làm nền tảng SoC thống nhất hỗ trợ cả Wi-Fi~6 và IEEE~802.15.4 (Thread/Zigbee). Đề xuất kiến trúc kết nối hướng tới 200 thiết bị sử dụng cổng UART qua chip CH343 (4~EP/thiết bị) kết hợp 5 card PCIe USB~3.0 (chip Renesas $\mu$PD720202, 1\,280~EP) và các bộ chia USB 10 cổng có cấp nguồn ngoài 5~V.
+    \item \textbf{Thiết kế và triển khai phần mềm giám sát \textit{in-node} (Wi-Fi):} xây dựng kiến trúc dự án tự chứa trên ESP-IDF v6.1 kèm 16 component liên quan; chặn khung tin bằng cơ chế trình liên kết \texttt{--wrap} không cần sửa mã nguồn gốc; lưu đệm bằng bộ đệm vòng tĩnh không khóa (32~slot $\times$ 1\,536~byte, atomic CAS); đẩy dữ liệu qua UART 921\,600~baud chỉ khi CPU rảnh bằng \textit{FreeRTOS Idle Hook} (mức ưu tiên 0); và xây dựng công cụ Python \texttt{tools/bench.py} để kiểm tra toàn vẹn, tính toán chu kỳ thô và xuất tệp CSV/PCAP phục vụ Wireshark.
+    \item \textbf{Kiểm chứng nguyên nhân kỹ thuật bằng mã nguồn và thực nghiệm:} xác minh từ mã nguồn ESP-IDF lý do \texttt{esp\_wifi\_internal\_tx\_by\_ref} không được gọi, lý do bắt buộc \texttt{memcpy} trước hàm gốc ở chiều RX và lý do không quan sát được EAPOL RX. Đặc biệt, thử nghiệm A/B \texttt{IRAM\_ATTR} (chỉ tốn 338~byte trong \texttt{.iram0.text}) chứng minh hiện tượng phân cụm 2~$\mu$s do \textit{Flash I-cache miss} và giảm \textit{jitter} từ 12\,562~ns xuống \textbf{68~ns} (TX) và từ 11\,288~ns xuống \textbf{69~ns} (RX).
+    \item \textbf{Chứng minh độ ổn định dưới tải cao:} trong kịch bản đan xen \texttt{test\_tc3} (3\,212 khung tin trong 40,09~s, $\sim$80~khung/s), hệ thống ghi nhận 0 mất gói tại bộ đệm vòng, 0 lỗ hổng chỉ số khung tin UART và 0 mất thứ tự gói UDP tầng ứng dụng; thời gian CPU tiêu tốn cho hàm \textit{hook} chỉ khoảng 0,022\%.
+\end{enumerate}
+
+\section{Hạn chế của đề tài}
+
+Bên cạnh các kết quả đạt được, đồ án vẫn còn một số hạn chế cần lưu ý:
+\begin{itemize}
+    \item Thực nghiệm mới dừng lại ở \textbf{một nút ESP32-C6 với giao thức Wi-Fi}; phần chặn gói tin cho Thread/Zigbee, nạp firmware song song hàng loạt và lắp ráp thực tế quy mô 200 thiết bị chưa được triển khai.
+    \item Định dạng truyền khung tin \texttt{@F} hiện vẫn mã hóa chuỗi ký tự thập lục phân (\textit{hex}), tiêu tốn gấp đôi băng thông UART so với khung nhị phân.
+    \item Chưa thực hiện phép đo đường cơ sở không có \textit{hook} (\textit{baseline}) để đánh giá thông lượng/RTT đầu-cuối, chưa quét nhiều kích thước tải (32--1\,400~byte) và chưa đo định lượng tỷ lệ phần trăm thời gian CPU rảnh (\texttt{IDLE0}).
+    \item Do đặc thù đặt điểm chặn ở ranh giới \texttt{esp\_netif}, hệ thống không quan sát được khung quản lý 802.11 (\textit{Beacon, ACK}) cũng như bản tin EAPOL RX 1 và 3.
+    \item Nhãn thời gian \texttt{t\_us} mới là thời gian tương đối (\textit{uptime}) của từng nút, chưa có cơ chế đồng bộ giữa nhiều nút khi mở rộng thành Test-bed lớn.
+\end{itemize}
+
+\section{Hướng phát triển tiếp theo}
+
+\begin{enumerate}
+    \item \textbf{Hoàn thiện đánh giá hiệu năng Wi-Fi:} chạy kịch bản \texttt{test\_tc3.c} với độ trễ cưỡng bức (\texttt{TC3\_HOOK\_RX\_DELAY\_US > 0}, \texttt{TC3\_HOOK\_CRITICAL = 1}) để xác định ngưỡng gây mất gói; quét kích thước payload từ 32 đến 1\,400~byte để tách chi phí cố định và chi phí \texttt{memcpy}; đo đối chứng baseline không gắn \texttt{--wrap} và bật thống kê thời gian chạy FreeRTOS (\textit{run-time stats}) để định lượng \% CPU rảnh.
+    \item \textbf{Tối ưu đường truyền log:} chuyển bản tin \texttt{@F} sang định dạng nhị phân có tiêu đề đồng bộ, số thứ tự và mã kiểm tra CRC để giảm $\sim$50\% băng thông UART, hoặc khảo sát sử dụng giao diện \texttt{USB\_SERIAL\_JTAG}.
+    \item \textbf{Mở rộng đa giao thức và đa nút:} triển khai điểm chặn gói tin cho Thread (OpenThread) và Zigbee (ESP-Zigbee SDK) trên ESP32-C6; chuẩn hóa kịch bản nạp firmware hàng loạt; thiết kế đường đồng bộ mốc thời gian \texttt{t\_us} hữu tuyến giữa các nút trong Test-bed quy mô lớn.
+\end{enumerate}

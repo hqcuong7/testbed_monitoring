@@ -1,0 +1,63 @@
+\begin{tikzpicture}
+    \begin{axis}[
+        name=txplot,
+        width=0.47\textwidth,
+        height=5.2cm,
+        title={\textbf{Chiều TX} (UDP 170~B)},
+        title style={font=\footnotesize},
+        xlabel={Độ trễ hook ($\mu$s)},
+        ylabel={Số khung tin},
+        label style={font=\footnotesize},
+        tick label style={font=\scriptsize},
+        xmin=1.5, xmax=16.5,
+        ymin=0, ymax=460,
+        xtick={2,4,6,8,10,12,14,16},
+        grid=major,
+        grid style={dashed, gray!35},
+        legend style={font=\scriptsize, at={(0.98,0.97)}, anchor=north east},
+        ybar,
+        bar width=0.38,
+        enlarge x limits=0.02
+    ]
+        \addplot[fill=orange!75, draw=orange!80!black] coordinates {
+            (2,4) (3,2) (4,2) (5,1) (6,33) (7,4) (8,288) (9,1) (10,146) (11,14) (12,2) (13,143) (15,2)
+        };
+        \addlegendentry{Không IRAM ($n{=}642$)}
+
+        \addplot[fill=blue!70, draw=blue!80!black] coordinates {
+            (2,421)
+        };
+        \addlegendentry{Có IRAM ($n{=}421$)}
+    \end{axis}
+
+    \begin{axis}[
+        at={(txplot.east)}, anchor=west, xshift=1.35cm,
+        width=0.47\textwidth,
+        height=5.2cm,
+        title={\textbf{Chiều RX} (UDP 170~B)},
+        title style={font=\footnotesize},
+        xlabel={Độ trễ hook ($\mu$s)},
+        ylabel={Số khung tin},
+        label style={font=\footnotesize},
+        tick label style={font=\scriptsize},
+        xmin=1.5, xmax=14.5,
+        ymin=0, ymax=420,
+        xtick={2,4,6,8,10,12,14},
+        grid=major,
+        grid style={dashed, gray!35},
+        legend style={font=\scriptsize, at={(0.98,0.97)}, anchor=north east},
+        ybar,
+        bar width=0.38,
+        enlarge x limits=0.02
+    ]
+        \addplot[fill=orange!75, draw=orange!80!black] coordinates {
+            (2,277) (3,40) (4,89) (5,48) (6,60) (7,36) (8,8) (9,13) (10,1) (11,2) (13,2)
+        };
+        \addlegendentry{Không IRAM ($n{=}576$)}
+
+        \addplot[fill=blue!70, draw=blue!80!black] coordinates {
+            (2,371)
+        };
+        \addlegendentry{Có IRAM ($n{=}371$)}
+    \end{axis}
+\end{tikzpicture}

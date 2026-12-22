@@ -1,0 +1,44 @@
+\begin{tikzpicture}[
+    every node/.style={font=\scriptsize},
+    mod/.style={draw=gray!60, rounded corners=1.5pt, fill=gray!8, minimum width=2.05cm, minimum height=0.62cm, align=center},
+    hot/.style={draw=red!70!black, thick, rounded corners=1.5pt, fill=red!12, minimum width=2.05cm, minimum height=0.62cm, align=center, font=\scriptsize\bfseries},
+    ext/.style={draw=teal!70!black, thick, rounded corners=1.5pt, fill=teal!10, minimum width=2.05cm, minimum height=0.62cm, align=center}
+]
+    % Layer 3: Application
+    \node[draw=blue!50, fill=blue!8, rounded corners=2pt, minimum width=11.4cm, minimum height=0.82cm, align=center, font=\footnotesize\bfseries] (app) at (0, 2.8) {Tầng Ứng dụng (\textit{Application Layer}) -- Thiết bị mô phỏng / Firmware kiểm thử};
+
+    % Layer 2: Middleware
+    \draw[draw=cyan!60, fill=cyan!5, rounded corners=2pt] (-5.7, 1.15) rectangle (5.7, 2.15);
+    \node[font=\scriptsize\bfseries, text=cyan!60!black, anchor=north west] at (-5.58, 2.12) {Tầng Trung gian (\textit{Middleware})};
+    \node[ext] (m1) at (-3.5, 1.55) {Matter SDK};
+    \node[ext] (m2) at (-1.15, 1.55) {ESP-OpenThread};
+    \node[ext] (m3) at (1.15, 1.55) {ESP-Zigbee SDK};
+    \node[mod] (m4) at (3.5, 1.55) {App Utilities / OTA};
+
+    % Layer 1: ESP-IDF Platform
+    \draw[draw=orange!70, fill=orange!4, rounded corners=2pt] (-5.7, -1.85) rectangle (5.7, 0.85);
+    \node[font=\scriptsize\bfseries, text=orange!70!black, anchor=north west] at (-5.58, 0.82) {Tầng Nền tảng (\textit{ESP-IDF Platform v6.1})};
+
+    \node[hot] (p1) at (-4.4, 0.15) {\texttt{esp\_wifi}\\(Driver/Glue)};
+    \node[hot] (p2) at (-2.2, 0.15) {\texttt{esp\_netif}\\(\texttt{wlanif})};
+    \node[hot] (p3) at (0, 0.15) {\texttt{lwIP}\\(TCP/IP)};
+    \node[hot] (p4) at (2.2, 0.15) {\texttt{wpa\_supplicant}\\(EAPOL)};
+    \node[ext] (p5) at (4.4, 0.15) {IEEE 802.15.4\\(PHY/MAC)};
+
+    \node[hot] (q1) at (-4.4, -0.62) {\texttt{freertos}\\(Idle Hook)};
+    \node[hot] (q2) at (-2.2, -0.62) {\texttt{esp\_timer}\\(uptime $\mu$s)};
+    \node[hot] (q3) at (0, -0.62) {\texttt{esp\_hw\_support}\\(cycle cnt)};
+    \node[hot] (q4) at (2.2, -0.62) {\texttt{esp\_driver\_uart}\\(921600 baud)};
+    \node[mod] (q5) at (4.4, -0.62) {PHY / Coex};
+
+    \node[mod] (r1) at (-4.4, -1.39) {\texttt{nvs\_flash}};
+    \node[mod] (r2) at (-2.2, -1.39) {\texttt{esp\_event}};
+    \node[mod] (r3) at (0, -1.39) {\texttt{esp\_system}};
+    \node[mod] (r4) at (2.2, -1.39) {\texttt{esp\_ringbuf}};
+    \node[mod] (r5) at (4.4, -1.39) {USB-Serial-JTAG};
+
+    % Legend
+    \node[hot, minimum width=1.6cm, minimum height=0.4cm, font=\tiny] (lg1) at (-3.2, -2.3) {Đang can thiệp/dùng};
+    \node[ext, minimum width=1.6cm, minimum height=0.4cm, font=\tiny] (lg2) at (0, -2.3) {Hướng mở rộng 15.4};
+    \node[mod, minimum width=1.6cm, minimum height=0.4cm, font=\tiny] (lg3) at (3.2, -2.3) {Thành phần hỗ trợ};
+\end{tikzpicture}

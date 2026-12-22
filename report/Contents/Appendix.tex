@@ -1,0 +1,58 @@
+\appendix
+\chapter*{PHỤ LỤC}
+\phantomsection
+\addcontentsline{toc}{chapter}{\numberline{} PHỤ LỤC}
+
+\section*{Phụ lục A. Cấu hình \texttt{sdkconfig.defaults} của dự án \texttt{Monitoring}}
+
+\begin{lstlisting}[language=bash, caption={Nội dung tệp \texttt{sdkconfig.defaults}}]
+CONFIG_LWIP_NETIF_LOOPBACK=n
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_ESP_CONSOLE_UART_CUSTOM=y
+CONFIG_ESP_CONSOLE_UART_CUSTOM_NUM_0=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=921600
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_FREERTOS_IDLE_TASK_STACKSIZE=4096
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+\end{lstlisting}
+
+\section*{Phụ lục B. Hướng dẫn biên dịch và chạy thực nghiệm}
+
+Chuyển đổi giữa firmware chuẩn (\texttt{main.c}) và firmware kiểm thử tải cao (\texttt{test\_tc3.c}) thông qua biến \texttt{APP\_SRC} trong \texttt{main/CMakeLists.txt}, sau đó biên dịch và chạy thu thập dữ liệu bằng \texttt{tools/bench.py}:
+
+\begin{lstlisting}[language=bash, caption={Các lệnh biên dịch, nạp firmware và thu thập dữ liệu}]
+# Bien dich va nap firmware trong moi truong ESP-IDF v6.1
+idf.py set-target esp32c6
+idf.py build flash
+
+# Cai dat thu vien va chay cong cu thu thap phia PC
+pip install pyserial
+python tools/bench.py --port COM19 --baud 921600 --out results/run_new
+
+# Tai phan tich tu tep log tho da luu
+python tools/bench.py --from-log results/test_tc3/serial_raw.log --out results/test_tc3_again
+\end{lstlisting}
+
+Lưu ý: khi mở tệp \texttt{frames.pcap} trên Wireshark, do nhãn thời gian là \textit{uptime} của vi điều khiển nên hiển thị gốc từ năm 1970; có thể đổi sang thời gian tương đối bằng menu \textit{View $\rightarrow$ Time Display Format $\rightarrow$ Seconds Since Beginning of Capture}.
+
+\section*{Phụ lục C. Cấu trúc thư mục tự chứa \texttt{Monitoring/}}
+
+\begin{lstlisting}[language=bash, caption={Tổ chức thư mục mã nguồn và dữ liệu thực nghiệm}]
+Monitoring/
+|-- ARCHITECTURE.md          # So do kien truc & call-flow chi tiet
+|-- README.md                # Bao cao hien trang va yeu cau
+|-- CMakeLists.txt           # CMake goc du an ESP-IDF
+|-- sdkconfig / sdkconfig.defaults
+|-- main/
+|   |-- CMakeLists.txt       # Khai bao linker --wrap va APP_SRC
+|   |-- main.c               # Firmware giam sat chuan (IRAM + Idle Hook)
+|   `-- test_tc3.c           # Bien the kiem thu tai cao TX/RX dan xen
+|-- tools/
+|   `-- bench.py             # Thu UART, phat/nhan UDP, xuat CSV/PCAP
+|-- results/
+|   |-- test_1/              # Du lieu ban dau (115200 baud, prio 1)
+|   |-- test_no_iram/        # Doi chung khong IRAM (921600, Idle Hook)
+|   |-- test_with_iram/      # Doi chung co IRAM_ATTR
+|   `-- test_tc3/            # Tai cao dan xen (3212 frame, 0 drops)
+`-- components/              # 16 component trich tu ESP-IDF v6.1
+\end{lstlisting}

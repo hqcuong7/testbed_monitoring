@@ -1,0 +1,53 @@
+\begin{tikzpicture}[
+    every node/.style={font=\scriptsize},
+    blk/.style={draw, rounded corners=2pt, minimum height=0.72cm, align=center, inner sep=4pt},
+    arr/.style={-{Stealth[length=2mm]}, semithick},
+    darr/.style={-{Stealth[length=2mm]}, semithick, dashed, red!75!black}
+]
+    % Layer 1: App & Monitoring
+    \node[blk, fill=blue!10, minimum width=3.1cm] (app) at (-3.8, 0) {\textbf{app\_main} (prio 1)\\Gửi UDP / TC3 TX};
+    \node[blk, fill=blue!10, minimum width=3.1cm] (udprx) at (0, 0) {\textbf{udp\_rx\_task} (prio 5)\\Nhận UDP cổng 5001};
+    \node[blk, fill=teal!14, minimum width=3.4cm] (idle) at (4.1, 0) {\textbf{IDLE0: monitor\_idle\_hook}\\(prio 0, rút ring khi rảnh)};
+
+    % Layer 2: lwIP + Ring Buffer
+    \node[blk, fill=cyan!10, minimum width=5.6cm] (lwip) at (-1.9, -1.55) {\textbf{lwIP tcpip\_thread} (prio 18)\\Sockets, UDP, IPv4, ETHARP, DHCP};
+    \node[blk, fill=yellow!18, minimum width=3.4cm] (ring) at (4.1, -1.55) {\textbf{Ring Buffer tĩnh (lock-free)}\\32 slot $\times$ 1\,536~B ($\approx$50~KB), CAS};
+
+    % Layer 3: Netif & Linker Wrap Hook
+    \node[blk, fill=gray!10, minimum width=3.4cm] (netif) at (-3.0, -3.15) {\textbf{esp\_netif / wlanif.c}\\\texttt{low\_level\_output} / \texttt{wlanif\_input}};
+    \node[blk, fill=red!12, draw=red!70!black, minimum width=3.4cm] (wtx) at (-1.9, -4.65) {\textbf{TX Hook} (\texttt{IRAM\_ATTR})\\\texttt{\_\_wrap\_esp\_wifi\_internal\_tx}};
+    \node[blk, fill=red!12, draw=red!70!black, minimum width=3.4cm] (wrx) at (2.1, -4.65) {\textbf{RX Hook} (\texttt{IRAM\_ATTR})\\\texttt{\_\_wrap\_esp\_netif\_receive}};
+    \node[blk, fill=orange!18, minimum width=2.8cm] (cap) at (4.4, -3.15) {\textbf{capture()} (\texttt{IRAM})\\$c_0 \rightarrow$ slot $\rightarrow$ \texttt{memcpy} $\rightarrow c_1$};
+
+    % Layer 4: Wi-Fi Driver & Supplicant
+    \node[blk, fill=purple!10, minimum width=3.0cm] (wpas) at (-5.2, -6.25) {\textbf{wpa\_supplicant}\\\texttt{wpa\_ether\_send}\\\texttt{wpa\_sm\_rx\_eapol}};
+    \node[blk, fill=gray!22, minimum width=5.4cm] (blob) at (0.3, -6.25) {\textbf{Wi-Fi Driver \& Binary Blobs}\\(\texttt{libnet80211.a, libpp.a, libcore.a})\\+ PHY / Coex};
+
+    % Layer 5: Host PC
+    \node[blk, fill=green!12, minimum width=3.4cm] (pc) at (4.1, 1.55) {\textbf{Host PC: tools/bench.py}\\UART 921600 $\rightarrow$ \texttt{frames.csv}\\\texttt{frames.pcap} (Wireshark)};
+
+    % Group boxes
+    \begin{scope}[on background layer]
+        \node[draw=blue!45, dashed, rounded corners=3pt, fit=(app)(udprx)(idle), inner sep=5pt, fill=blue!3, label={[font=\scriptsize\bfseries, text=blue!60!black]left:App}] {};
+        \node[draw=red!45, dashed, rounded corners=3pt, fit=(wtx)(wrx), inner sep=5pt, fill=red!3, label={[font=\scriptsize\bfseries, text=red!60!black]above left:Linker \texttt{--wrap}}] {};
+    \end{scope}
+
+    % Arrows TX/RX data
+    \draw[arr] (app.south) -- (app.south |- lwip.north);
+    \draw[arr] (lwip.north -| udprx.south) -- (udprx.south);
+    \draw[arr] (lwip.south -| netif.north) -- node[left, font=\tiny]{TX} (netif.north);
+    \draw[arr] (netif.south) -- (-3.0, -3.95) -| (wtx.north);
+    \draw[arr] (wtx.south) -- (wtx.south |- blob.north);
+    \draw[arr] (wpas.north) |- node[pos=0.75, above, font=\tiny]{EAPOL TX} (wtx.west);
+
+    \draw[arr] (blob.north -| wrx.south) -- node[right, font=\tiny]{RX Data/ARP} (wrx.south);
+    \draw[arr] (wrx.north) -- (2.1, -3.65) -| (netif.south);
+    \draw[darr] (blob.west) -- node[below, font=\tiny, align=center]{EAPOL RX\\(không qua hook)} (wpas.east);
+
+    % Capture -> Ring -> Idle -> PC
+    \draw[arr, red!70!black] (wtx.east) -| (cap.south west);
+    \draw[arr, red!70!black] (wrx.north east) -- (cap.south);
+    \draw[arr, orange!80!black] (cap.north) |- (ring.west);
+    \draw[arr, teal!80!black] (ring.north) -- (idle.south);
+    \draw[arr, green!50!black] (idle.north) -- node[right, font=\tiny]{UART @F/@STAT} (pc.south);
+\end{tikzpicture}
