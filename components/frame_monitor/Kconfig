@@ -1,0 +1,105 @@
+menu "In-Node Frame Monitor"
+
+    config FRAME_MONITOR_ENABLE
+        bool "Enable in-node Wi-Fi frame monitor"
+        default y
+        help
+            Enable passive Wi-Fi TX/RX frame capture using linker --wrap hooks
+            and non-blocking output from the FreeRTOS IDLE0 hook.
+            Disable to build a zero-overhead baseline without any --wrap flags.
+
+    config FRAME_MONITOR_AUTO_INIT
+        bool "Auto-initialize via --wrap=app_main (zero app code changes)"
+        depends on FRAME_MONITOR_ENABLE
+        default y
+        help
+            Wrap app_main() at link time so frame_monitor_init() runs automatically
+            before the application starts Wi-Fi. Disable if the application calls
+            frame_monitor_init() manually or already wraps app_main().
+
+    config FRAME_MONITOR_CAPTURE_TX
+        bool "Capture TX frames (esp_wifi_internal_tx)"
+        depends on FRAME_MONITOR_ENABLE
+        default y
+
+    config FRAME_MONITOR_CAPTURE_TX_BY_REF
+        bool "Capture TX by-ref frames (esp_wifi_internal_tx_by_ref)"
+        depends on FRAME_MONITOR_CAPTURE_TX
+        default y
+        help
+            Disable if your ESP-IDF version or target does not provide
+            esp_wifi_internal_tx_by_ref().
+
+    config FRAME_MONITOR_CAPTURE_RX
+        bool "Capture RX frames (esp_netif_receive)"
+        depends on FRAME_MONITOR_ENABLE
+        default y
+
+    config FRAME_MONITOR_RING_SLOTS_LOG2
+        int "Ring buffer slots (log2, e.g. 5 => 32 slots)"
+        depends on FRAME_MONITOR_ENABLE
+        range 2 7
+        default 5
+        help
+            Number of fixed ring buffer slots is 2^N (4..128).
+            32 slots x 1536 bytes uses ~48 KiB DRAM for frame storage.
+
+    config FRAME_MONITOR_SNAP_LEN
+        int "Maximum captured bytes per frame (SNAP_LEN)"
+        depends on FRAME_MONITOR_ENABLE
+        range 64 1536
+        default 1536
+        help
+            Frames longer than SNAP_LEN are truncated in the copy while orig_len
+            still records the original Ethernet frame length. Lowering this
+            (e.g. 128 or 256) dramatically reduces DRAM and output bandwidth.
+
+    config FRAME_MONITOR_STAT_INTERVAL_MS
+        int "Periodic @STAT report interval (ms)"
+        depends on FRAME_MONITOR_ENABLE
+        range 200 10000
+        default 1000
+
+    choice FRAME_MONITOR_OUTPUT
+        prompt "Monitor output channel"
+        depends on FRAME_MONITOR_ENABLE
+        default FRAME_MONITOR_OUT_UART0
+        help
+            Select the hardware output channel used by the IDLE0 hook.
+            All channels write directly to hardware TX FIFO without calling
+            stdio/printf or blocking FreeRTOS primitives.
+
+        config FRAME_MONITOR_OUT_UART0
+            bool "UART0 direct FIFO (reuse existing UART0 baud configuration)"
+            help
+                Writes directly to UART0 TX FIFO using the baud rate already
+                configured by the bootloader/console. Does not modify UART0
+                settings or acquire stdout locks.
+
+        config FRAME_MONITOR_OUT_UART1
+            bool "Dedicated UART1 (isolated from app console)"
+            help
+                Configures UART1 on a dedicated TX GPIO so the application's
+                UART0 console remains completely untouched.
+
+        config FRAME_MONITOR_OUT_USB_SERIAL_JTAG
+            bool "USB-Serial-JTAG direct FIFO (isolated from UART0)"
+            depends on SOC_USB_SERIAL_JTAG_SUPPORTED
+            help
+                Writes non-blocking directly to the built-in USB-Serial-JTAG
+                TX FIFO on ESP32-C6. Leaves UART0 untouched for the application.
+    endchoice
+
+    config FRAME_MONITOR_UART1_TX_GPIO
+        int "Dedicated UART1 TX GPIO number"
+        depends on FRAME_MONITOR_OUT_UART1
+        range 0 30
+        default 4
+
+    config FRAME_MONITOR_UART1_BAUDRATE
+        int "Dedicated UART1 baud rate"
+        depends on FRAME_MONITOR_OUT_UART1
+        range 115200 2000000
+        default 921600
+
+endmenu
