@@ -29,17 +29,18 @@ Do đó, khi thiết kế hạ tầng kết nối cho Test-bed quy mô hàng tr�
 
 \section{Mô hình OSI và vị trí đặt điểm giám sát}
 
-Mô hình OSI (\textit{Open Systems Interconnection}) chia quá trình truyền thông mạng thành 7 tầng độc lập gồm: Vật lý (\textit{Physical}), Liên kết dữ liệu (\textit{Data Link}), Mạng (\textit{Network}), Giao vận (\textit{Transport}), Phiên (\textit{Session}), Trình diễn (\textit{Presentation}) và Ứng dụng (\textit{Application}). Trong các hệ thống nhúng thực tế, các tầng này thường được ánh xạ gọn hơn vào mô hình TCP/IP (4 tầng) như minh họa ở Bảng~\ref{tab:osi_mapping}.
-
+Mô hình OSI (\textit{Open Systems Interconnection}) chia quá trình truyền thông mạng thành 7 tầng độc lập gồm: Vật lý (\textit{Physical}), Liên kết dữ liệu (\textit{Data Link}), Mạng (\textit{Network}), Giao vận (\textit{Transport}), Phiên (\textit{Session}), Trình diễn (\textit{Presentation}) và Ứng dụng (\textit{Application}). Trong các hệ thống nhúng thực tế, các tầng này thường được ánh xạ gọn hơn vào mô hình TCP/IP (4 tầng).
 \begin{table}[H]
     \centering
     \caption{Ánh xạ mô hình OSI sang ngăn xếp mạng trên ESP-IDF (Wi-Fi)}
     \label{tab:osi_mapping}
-    \begin{tabular}{L{3.2cm} L{3.2cm} L{7.2cm}}
+    \renewcommand{\arraystretch}{1.15}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\centering\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X@{}}
         \toprule
         \textbf{Tầng OSI} & \textbf{Tầng TCP/IP} & \textbf{Thành phần tương ứng trên ESP-IDF} \\
         \midrule
-        Tầng 7 -- Application & \multirow{3}{*}{Application} & \multirow{3}{*}{Ứng dụng người dùng, Matter, DHCP, mDNS, SSDP} \\
+        Tầng 7 -- Application & \multirow{3}{=}{\centering Application} & \multirow{3}{=}{Ứng dụng người dùng, Matter, DHCP, mDNS, SSDP} \\
         Tầng 6 -- Presentation & & \\
         Tầng 5 -- Session & & \\
         \midrule
@@ -47,11 +48,11 @@ Mô hình OSI (\textit{Open Systems Interconnection}) chia quá trình truyền 
         \midrule
         Tầng 3 -- Network & Internet & lwIP (\textit{IPv4, IPv6, ICMP, IGMP, ARP}) \\
         \midrule
-        \multirow{2}{*}{Tầng 2 -- Data Link} & \multirow{2}{*}{Network Access} & \texttt{esp\_netif} / \texttt{wlanif} (\textbf{ranh giới Ethernet II -- điểm đặt hook}); \texttt{wpa\_supplicant} (EAPOL); lõi 802.11 MAC \\
+        Tầng 2 -- Data Link & Network Access & \texttt{esp\_netif} / \texttt{wlanif} (\textbf{ranh giới Ethernet II -- điểm đặt hook}); \texttt{wpa\_supplicant} (EAPOL); lõi 802.11 MAC \\
         \midrule
         Tầng 1 -- Physical & Physical & Bộ thu phát vô tuyến 2.4~GHz (\textit{Wi-Fi / IEEE~802.15.4 PHY}) \\
         \bottomrule
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 
 Khi giám sát lưu lượng ngay trên nút mạng, việc chọn tầng đặt điểm đo quyết định trực tiếp đến loại thông tin quan sát được và chi phí xử lý:
@@ -59,6 +60,61 @@ Khi giám sát lưu lượng ngay trên nút mạng, việc chọn tầng đặt
     \item \textbf{Tầng ứng dụng (socket):} chỉ thấy phần dữ liệu tải (\textit{payload}) của ứng dụng do chính chương trình đó gửi/nhận; bỏ sót toàn bộ giao thức nền như ARP, DHCP, EAPOL, IPv6 đa hướng.
     \item \textbf{Ranh giới giao diện mạng -- trình điều khiển (\texttt{esp\_netif} $\leftrightarrow$ Wi-Fi driver):} thấy đầy đủ khung tin Ethernet II đã chuyển đổi từ lớp 802.11 (IPv4/UDP/TCP, ARP, DHCP, IPv6, EAPOL TX) trước khi đi xuống lớp mã nguồn đóng của trình điều khiển. Đây là vị trí thấp nhất có thể can thiệp sạch sẽ mà không làm suy giảm hoạt động mạng hay phải bật chế độ lắng nghe quảng bá (\textit{promiscuous mode}).
     \item \textbf{Tầng MAC/PHY vô tuyến:} thấy thêm các khung quản lý 802.11 (\textit{beacon, probe, ACK}), tuy nhiên trên ESP32-C6 phần lõi MAC/PHY Wi-Fi được cung cấp dưới dạng thư viện nhị phân đóng (\textit{binary blobs}).
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \caption{Ánh xạ mô hình OSI sang ngăn xếp Zigbee trên ESP-IDF}
+    \label{tab:osi_mapping_zigbee}
+    \renewcommand{\arraystretch}{1.15}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\centering\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Tầng OSI} & \textbf{Ngăn xếp Zigbee} & \textbf{Thành phần tương ứng trên ESP-IDF} \\
+        \midrule
+        Tầng 7 -- Application & \multirow{3}{=}{\centering Application / ZCL} & \multirow{3}{=}{Ứng dụng người dùng, cụm thuộc tính ZCL, \texttt{esp\_zb\_app\_cb}} \\
+        Tầng 6 -- Presentation & & \\
+        Tầng 5 -- Session & & \\
+        \midrule
+        Tầng 4 -- Transport & APS / ZDO & Tầng con APS, định danh endpoint, binding/group, ZDO \\
+        \midrule
+        Tầng 3 -- Network & NWK & Định tuyến lưới (\textit{Mesh}), bảo mật NWK, quản lý địa chỉ ngắn \\
+        \midrule
+        Tầng 2 -- Data Link & MAC & IEEE~802.15.4 MAC / 6LoWPAN (điểm hook TX/RX) \\
+        \midrule
+        Tầng 1 -- Physical & PHY & Bộ thu phát vô tuyến 2.4~GHz (\textit{IEEE~802.15.4 PHY / Radio}) \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Ánh xạ mô hình OSI sang ngăn xếp OpenThread trên ESP-IDF}
+    \label{tab:osi_mapping_thread}
+    \renewcommand{\arraystretch}{1.15}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\centering\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Tầng OSI} & \textbf{Ngăn xếp Thread} & \textbf{Thành phần tương ứng trên ESP-IDF} \\
+        \midrule
+        Tầng 7 -- Application & \multirow{3}{=}{\centering Application / CoAP} & \multirow{3}{=}{Ứng dụng Thread / Matter, \texttt{ot\_cli}, CoAP, DTLS, MeshCoP} \\
+        Tầng 6 -- Presentation & & \\
+        Tầng 5 -- Session & & \\
+        \midrule
+        Tầng 4 -- Transport & Transport & UDP, TCP, ICMPv6 (\texttt{otUdp}), socket OpenThread / \texttt{esp\_netif} \\
+        \midrule
+        Tầng 3 -- Network & IPv6 / MLE & Định tuyến lưới IPv6, MLE, RLOC16, chuyển tiếp gói \\
+        \midrule
+        Tầng 2 -- Data Link & MAC / 6LoWPAN & IEEE~802.15.4 MAC / 6LoWPAN (điểm hook TX/RX) \\
+        \midrule
+        Tầng 1 -- Physical & PHY & Bộ thu phát vô tuyến 2.4~GHz (\textit{IEEE~802.15.4 PHY / Radio}) \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Hook TX tại ranh giới MAC/PHY (Tầng~2 -- \texttt \texttt{\detokenize{esp_ieee802154_dev.c}}):} đặt trước khi nạp DMA TX (\texttt{\detokenize{ieee802154_ll_set_tx_addr()}}), nên thấy toàn bộ khung 802.15.4 mà ngăn xếp Zigbee hoặc OpenThread chuẩn bị phát (kèm độ dài khung và thời gian đo vào \texttt{\detokenize{s_tx_hook_stats}}); không thấy các khung tự sinh/điều khiển nằm sâu trong phần cứng như ACK/Enh-ACK tự động, CCA nội bộ hay kết quả phát thực tế (retry/lỗi sau khi rời DMA).
+    \item \textbf{Hook RX tại ranh giới MAC/PHY (Tầng~2 -- \texttt\texttt{\detokenize{esp_ieee802154_dev.c}}):} đặt trước khi đẩy khung lên \texttt{\detokenize{ieee802154_inner_receive_done()}}, nên thấy khung 802.15.4 đã qua lọc phần cứng/DMA cùng siêu dữ liệu vô tuyến (\texttt{rssi}, \texttt{lqi}, \texttt{channel}) và chi phí đo trong \texttt{\detokenize{s_rx_hook_stats}}, sau đó đưa vào \texttt{\detokenize{s_capture_queue[16]}}; không thấy các khung bị loại sớm ở PHY/MAC (lỗi CRC, sai địa chỉ, nhiễu/abort trước RX done).
 \end{itemize}
 
 \section{Tiêu chuẩn Matter và các công nghệ truyền thông không dây}
@@ -129,17 +185,14 @@ Khi đi qua ranh giới \texttt{esp\_netif} $\leftrightarrow$ Wi-Fi driver trên
     \item \textbf{Tải dữ liệu (Payload, 46--1\,500~byte):} ví dụ gói UDP trong thí nghiệm có tải ứng dụng 128~byte sẽ tạo thành khung Ethernet dài tổng cộng $14 + 20 + 8 + 128 = 170$~byte (14~byte tiêu đề Ethernet, 20~byte tiêu đề IPv4, 8~byte tiêu đề UDP và 128~byte dữ liệu).
 \end{itemize}
 
-\subsection{Khung tin IEEE 802.15.4 (dùng chung cho Thread và Zigbee)}
+\subsection{Khung tin IEEE 802.15.4 và các giao thức tầng trên (ranh giới Thread / Zigbee)}
 
-Ở tầng PHY/MAC của cả Thread và Zigbee, đơn vị dữ liệu giao thức MAC (MPDU) nằm trong tải dịch vụ vật lý (PSDU) có kích thước tối đa 127~byte, bao gồm:
+Ở lớp MAC, đơn vị khung IEEE~802.15.4 có kích thước tối đa 127~byte, chung cho cả Thread và Zigbee; toàn bộ MAC Header, Payload và kiểm tra lỗi đều phải nằm trong ngân sách này:
 \begin{itemize}
-    \item \textbf{MAC Header (MHR):} chứa trường điều khiển khung (\textit{Frame Control}), số thứ tự (\textit{Sequence Number}) và thông tin địa chỉ PAN ID/nguồn/đích (địa chỉ ngắn 16-bit hoặc mở rộng 64-bit).
-    \item \textbf{MAC Payload:} chứa tiêu đề 6LoWPAN/IPv6 (với Thread) hoặc tiêu đề NWK/APS/ZCL (với Zigbee) cùng dữ liệu ứng dụng.
-    \item \textbf{MAC Footer (MFR -- FCS, 2~byte):} chuỗi kiểm tra dư vòng CRC-16 phục vụ phát hiện lỗi truyền dẫn.
+    \item \textbf{Phần đầu MAC (MHR):} gồm Frame Control, Sequence Number, PAN ID/địa chỉ nguồn--đích và Information Elements (nếu có).
+    \item \textbf{Tải trọng MAC (MAC Payload) và ranh giới giao thức:} với Thread/Matter là khung nén 6LoWPAN (mang IPv6/UDP, có thể phân mảnh nếu vượt giới hạn khung); với Zigbee là khung NWK/APS (mang ZCL/dữ liệu ứng dụng). Mức bảo mật (MIC) và độ dài địa chỉ quyết định trực tiếp phần payload còn lại.
+    \item \textbf{Trường kiểm tra lỗi (FCS):} CRC-16 (2~byte) ở cuối khung chuẩn để phát hiện lỗi bit; trên một số bộ đệm thu của transceiver hoặc giao diện xuất gói, phần cứng có thể đã tiêu thụ/kiểm tra FCS trước khi đẩy dữ liệu lên host.
 \end{itemize}
-
-Một đặc điểm quan trọng khi thu thập gói tin IEEE~802.15.4 là bộ thu phát vô tuyến thường cung cấp kèm các siêu dữ liệu vật lý như chỉ số cường độ tín hiệu thu (\textit{RSSI}) và chỉ số chất lượng liên kết (\textit{LQI}).
-
 \section{Nền tảng FreeRTOS và kiến trúc bộ nhớ vi điều khiển}
 
 \subsection{Lập lịch ưu tiên cố định và Idle Hook trong FreeRTOS}

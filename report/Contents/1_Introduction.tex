@@ -30,7 +30,7 @@ Trong thực tế, việc giám sát lưu lượng không dây thường gặp h
 
 Do đó, cần có một kiến trúc Test-bed thống nhất từ tầng phần cứng, hạ tầng cấp nguồn/kết nối cho đến cơ chế phần mềm giám sát ngay trên nút có độ trễ thấp, tính tất định cao và mức can thiệp tối thiểu.
 
-\section{Phát biểu bài toán}
+\section{Yêu cầu đề tài}
 
 Đề tài đặt ra yêu cầu: \textit{``Thiết kế nền tảng phần cứng, kiến trúc tổng thể và hạ tầng cấp nguồn/kết nối cho Test-bed đa giao thức Matter''}.
 
@@ -51,20 +51,29 @@ Hệ thống giám sát của Test-bed được cấu thành từ hai thành ph�
     \item \textbf{Về nền tảng phần cứng và hạ tầng kết nối:}
     \begin{itemize}
         \item Khảo sát, xây dựng tiêu chí đánh giá và lựa chọn dòng SoC phù hợp làm nền tảng Test-bed thống nhất (ESP32-C6).
-        \item Phân tích giới hạn \textit{USB endpoint} của thiết bị và bộ điều khiển máy chủ (PCIe USB~3.0), đề xuất phương án kết nối và cấp nguồn hướng tới quy mô 200 thiết bị.
+        \item Phân tích giới hạn kết nối USB của thiết bị và bộ điều khiển máy chủ, đề xuất phương án kết nối và cấp nguồn hướng tới quy mô 200 thiết bị.
     \end{itemize}
+
     \item \textbf{Về nền tảng phần mềm và công cụ giám sát:}
     \begin{itemize}
-        \item Phân tích kiến trúc ngăn xếp phần mềm trên ESP-IDF v6.1 để xác định vị trí đặt điểm chặn gói tin (\textit{packet hook}) ở ranh giới thấp nhất có mã nguồn mở khả dụng cho Wi-Fi, đồng thời định hướng mở rộng sang Thread và Zigbee.
-        \item Thiết kế và triển khai cơ chế \textit{in-node frame monitoring} trên ESP32-C6 với mức can thiệp tối thiểu: sao chép khung tin vào bộ đệm vòng tĩnh không khóa (\textit{lock-free ring buffer}), tối ưu trong \texttt{IRAM}, đẩy dữ liệu qua UART chỉ khi CPU rảnh bằng \textit{FreeRTOS Idle Hook}.
-        \item Xây dựng công cụ phía máy tính (Python) để thu thập log, giải mã và tính toán thời gian từ cặp giá trị bộ đếm chu kỳ thô (\textit{cycle counter}), kiểm tra tính liên tục của dữ liệu, xuất tệp CSV/PCAP và phân tích bằng Wireshark.
+        \item Nghiên cứu kiến trúc truyền thông trên nền tảng ESP-IDF, xác định các vị trí phù hợp để triển khai cơ chế giám sát gói tin ngay trên node đối với ba giao thức Wi-Fi, Thread và Zigbee.
+
+        \item Thiết kế và triển khai cơ chế \textit{in-node frame monitoring} thông qua các điểm \textit{hook} trong quá trình xử lý gói tin, cho phép thu thập dữ liệu truyền và nhận mà không làm thay đổi chức năng truyền thông chính của node.
+
+        \item Xây dựng cơ chế lưu trữ tạm thời và truyền dữ liệu giám sát từ node về máy tính, đảm bảo tách biệt hoạt động thu thập dữ liệu với quá trình xử lý và truyền thông chính.
+
+        \item Xây dựng công cụ phía máy tính (Python) để tiếp nhận, xử lý và phân tích dữ liệu giám sát, đánh giá thời gian thực thi của cơ chế \textit{hook}, kiểm tra tính liên tục của dữ liệu và xuất tệp PCAP phục vụ phân tích bằng Wireshark.
     \end{itemize}
 \end{itemize}
 
 \textbf{Phạm vi thực hiện của báo cáo:}
+
 \begin{itemize}
-    \item \textit{Thiết kế tổng thể:} khảo sát phần cứng, lý thuyết ba giao thức Wi-Fi/Thread/Zigbee, kiến trúc hạ tầng kết nối và cấp nguồn hướng tới 200 thiết bị.
-    \item \textit{Triển khai và đo kiểm thực tế:} tập trung hoàn chỉnh nguyên mẫu \textit{in-node frame monitoring} trên \textbf{một nút ESP32-C6} chạy ESP-IDF v6.1 với giao thức \textbf{Wi-Fi}, bao gồm kiểm chứng giả thiết \texttt{IRAM\_ATTR}, tối ưu \textit{Idle Hook} ở mức ưu tiên 0, nâng cấp đường truyền UART 921600~baud và kiểm thử tải cao TX/RX đan xen. Việc triển khai \textit{hook} thực tế cho Thread/Zigbee và lắp ráp quy mô lớn 200 nút thuộc định hướng phát triển ở giai đoạn tiếp theo.
+    \item \textit{Thiết kế tổng thể:} khảo sát phần cứng, nghiên cứu cơ sở lý thuyết của ba giao thức Wi-Fi, Thread và Zigbee; thiết kế kiến trúc Test-bed, hạ tầng kết nối và cấp nguồn hướng tới quy mô 200 thiết bị.
+
+    \item \textit{Triển khai cơ chế giám sát:} nghiên cứu và triển khai cơ chế \textit{in-node frame monitoring} trên nền tảng ESP32-C6 sử dụng ESP-IDF, thông qua các điểm \textit{hook} để thu thập gói tin truyền và nhận của Wi-Fi, Thread và Zigbee. Dữ liệu thu thập được lưu trữ tạm thời trên node và chuyển về máy tính để phục vụ quá trình xử lý, lưu trữ và phân tích.
+
+    \item \textit{Đo kiểm và đánh giá:} đánh giá thời gian thực thi của cơ chế \textit{hook}, khả năng thu thập và truyền dữ liệu, tính toàn vẹn của dữ liệu giám sát và ảnh hưởng của hoạt động giám sát đến quá trình truyền thông chính. Các kết quả thực nghiệm được phân tích theo từng giao thức và phạm vi triển khai thực tế.
 \end{itemize}
 
 \section{Bố cục báo cáo}
@@ -72,8 +81,12 @@ Hệ thống giám sát của Test-bed được cấu thành từ hai thành ph�
 Báo cáo được tổ chức thành năm chương:
 \begin{itemize}
     \item \textbf{Chương 1 -- Giới thiệu chung:} trình bày bối cảnh, phát biểu bài toán, mục tiêu và phạm vi nghiên cứu.
+
     \item \textbf{Chương 2 -- Cơ sở lý thuyết:} trình bày lý thuyết \textit{USB endpoint}, mô hình OSI, tiêu chuẩn Matter, kiến trúc ngăn xếp và cấu trúc gói tin của Wi-Fi/Thread/Zigbee, cùng kiến thức nền về lập lịch FreeRTOS và bộ nhớ IRAM/I-cache.
-    \item \textbf{Chương 3 -- Thiết kế kiến trúc tổng thể Test-bed và hệ thống giám sát:} trình bày khảo sát và lựa chọn ESP32-C6, thiết kế hạ tầng PCIe/USB Hub/cấp nguồn, kiến trúc phần mềm ESP-IDF, cơ chế \textit{Packet Hook} dùng \texttt{--wrap}, bộ đệm vòng tĩnh, \textit{Idle Hook} và công cụ phân tích PCAP/Wireshark.
-    \item \textbf{Chương 4 -- Kết quả thực hiện và đánh giá:} trình bày thiết lập thực nghiệm, kiểm chứng các loại khung tin bắt được, phân tích A/B \texttt{IRAM\_ATTR} đối với độ trễ và \textit{jitter}, và đánh giá độ ổn định dưới tải cao đan xen TX/RX.
+
+    \item \textbf{Chương 3 -- Thiết kế kiến trúc tổng thể Test-bed và hệ thống giám sát:} trình bày khảo sát và lựa chọn ESP32-C6, thiết kế hạ tầng PCIe/USB Hub/cấp nguồn, kiến trúc phần mềm ESP-IDF, các điểm can thiệp (\textit{hook}) trong ngăn xếp Wi-Fi và IEEE~802.15.4, cơ chế lưu trữ dữ liệu vào bộ đệm, truyền dữ liệu qua UART và công cụ phân tích PCAP/Wireshark.
+
+    \item \textbf{Chương 4 -- Kết quả thực hiện và đánh giá:} trình bày thiết lập thực nghiệm, kết quả thu thập khung tin của Wi-Fi, Thread và Zigbee, phân tích thời gian thực thi tại các điểm \textit{hook}, đánh giá ảnh hưởng của cơ chế giám sát đến hiệu năng truyền thông và tính toàn vẹn dữ liệu.
+
     \item \textbf{Chương 5 -- Kết luận và hướng phát triển:} tổng kết các kết quả đạt được, chỉ ra hạn chế còn tồn tại và đề xuất hướng hoàn thiện tiếp theo.
 \end{itemize}
