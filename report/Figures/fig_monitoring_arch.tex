@@ -5,9 +5,9 @@
     darr/.style={-{Stealth[length=2mm]}, semithick, dashed, red!75!black}
 ]
     % Layer 1: App & Monitoring
-    \node[blk, fill=blue!10, minimum width=3.1cm] (app) at (-3.8, 0) {\textbf{app\_main} (prio 1)\\Gửi UDP / TC3 TX};
+    \node[blk, fill=blue!10, minimum width=3.1cm] (app) at (-3.8, 0) {\textbf{app\_main} (prio 1)\\Gửi UDP tới cổng 5000};
     \node[blk, fill=blue!10, minimum width=3.1cm] (udprx) at (0, 0) {\textbf{udp\_rx\_task} (prio 5)\\Nhận UDP cổng 5001};
-    \node[blk, fill=teal!14, minimum width=3.4cm] (idle) at (4.1, 0) {\textbf{IDLE0: monitor\_idle\_hook}\\(prio 0, rút ring khi rảnh)};
+    \node[blk, fill=teal!14, minimum width=3.4cm] (idle) at (4.1, 0) {\textbf{IDLE0: fm\_idle\_hook}\\(prio 0, rút ring khi rảnh)};
 
     % Layer 2: lwIP + Ring Buffer
     \node[blk, fill=cyan!10, minimum width=5.6cm] (lwip) at (-1.9, -1.55) {\textbf{lwIP tcpip\_thread} (prio 18)\\Sockets, UDP, IPv4, ETHARP, DHCP};
@@ -17,7 +17,7 @@
     \node[blk, fill=gray!10, minimum width=3.4cm] (netif) at (-3.0, -3.15) {\textbf{esp\_netif / wlanif.c}\\\texttt{low\_level\_output} / \texttt{wlanif\_input}};
     \node[blk, fill=red!12, draw=red!70!black, minimum width=3.4cm] (wtx) at (-1.9, -4.65) {\textbf{TX Hook} (\texttt{IRAM\_ATTR})\\\texttt{\_\_wrap\_esp\_wifi\_internal\_tx}};
     \node[blk, fill=red!12, draw=red!70!black, minimum width=3.4cm] (wrx) at (2.1, -4.65) {\textbf{RX Hook} (\texttt{IRAM\_ATTR})\\\texttt{\_\_wrap\_esp\_netif\_receive}};
-    \node[blk, fill=orange!18, minimum width=2.8cm] (cap) at (4.4, -3.15) {\textbf{capture()} (\texttt{IRAM})\\$c_0 \rightarrow$ slot $\rightarrow$ \texttt{memcpy} $\rightarrow c_1$};
+    \node[blk, fill=orange!18, minimum width=2.8cm] (cap) at (4.4, -3.15) {\textbf{fm\_ring\_push()} (\texttt{IRAM})\\$c_0 \rightarrow$ slot $\rightarrow$ \texttt{memcpy} $\rightarrow c_1$};
 
     % Layer 4: Wi-Fi Driver & Supplicant
     \node[blk, fill=purple!10, minimum width=3.0cm] (wpas) at (-5.2, -6.25) {\textbf{wpa\_supplicant}\\\texttt{wpa\_ether\_send}\\\texttt{wpa\_sm\_rx\_eapol}};
