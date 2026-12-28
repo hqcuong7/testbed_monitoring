@@ -3811,6 +3811,33 @@ CONFIG_WL_SECTOR_SIZE_4096=y
 # default:
 CONFIG_WL_SECTOR_SIZE=4096
 # end of Wear Levelling
+
+#
+# In-Node Frame Monitor
+#
+# default:
+CONFIG_FRAME_MONITOR_ENABLE=y
+# default:
+CONFIG_FRAME_MONITOR_AUTO_INIT=y
+# default:
+CONFIG_FRAME_MONITOR_CAPTURE_TX=y
+# default:
+CONFIG_FRAME_MONITOR_CAPTURE_TX_BY_REF=y
+# default:
+CONFIG_FRAME_MONITOR_CAPTURE_RX=y
+# default:
+CONFIG_FRAME_MONITOR_RING_SLOTS_LOG2=5
+# default:
+CONFIG_FRAME_MONITOR_SNAP_LEN=1536
+# default:
+CONFIG_FRAME_MONITOR_STAT_INTERVAL_MS=1000
+# default:
+CONFIG_FRAME_MONITOR_OUT_UART0=y
+# default:
+# CONFIG_FRAME_MONITOR_OUT_UART1 is not set
+# default:
+# CONFIG_FRAME_MONITOR_OUT_USB_SERIAL_JTAG is not set
+# end of In-Node Frame Monitor
 # end of Component config
 
 # default:

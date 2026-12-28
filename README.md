@@ -10,11 +10,12 @@ Quan sát lượng thông tin đi qua các điểm đo trên node mà không c�
 
 ### Yêu cầu từ biên bản họp
 
-| # | Yêu cầu | Tình trạng | Việc còn lại |
+| # | Yêu cầu | Tình trạng | Ghi chú cập nhật (28/12/2026) |
 |---|---|---|---|
-| 1 | Hiểu những gì đã trình bày (EAPOL, ARP...), tìm hiểu "tại sao" | Một phần | ARP đã giải thích được từ nội dung frame. EAPOL RX = 0 mới có giả thuyết (mục 3.3) |
-| 2 | ESP chỉ đẩy frame và log. Pcap, tính toán thời gian do PC làm | Gần đạt | ESP vẫn tự trừ `c1 - c0` và đổi frame sang hex. Cần gửi cycle thô và (về sau) byte thô |
-| 3 | Chỉ gửi data về PC khi hệ thống rảnh (tìm hiểu chia task FreeRTOS) | Chưa đạt | Monitor đang ở priority 1 và thức dậy mỗi tick. Cần chuyển sang priority 0 hoặc idle hook, và xác định "rảnh" nghĩa là CPU rảnh hay mạng rảnh |
+| 1 | Hiểu những gì đã trình bày (EAPOL, ARP...), tìm hiểu "tại sao" | **Đạt** | Đã giải thích ARP từ nội dung frame và chứng minh `EAPOL RX = 0` từ mã nguồn `wpa_supplicant` (`wpa_sta_rx_eapol = wpa_sm_rx_eapol`, xem [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| 2 | ESP chỉ đẩy frame và log. Pcap, tính toán thời gian do PC làm | **Đạt** | ESP gửi cycle thô `(c0, c1)`; PC (`tools/bench.py`) tự trừ wrap-around 32-bit, tính `hook_ns`, xuất `.pcap`/`.csv` và kiểm tra đứt quãng `n` |
+| 3 | Chỉ gửi data về PC khi hệ thống rảnh (tìm hiểu chia task FreeRTOS) | **Đạt (CPU rảnh)** | Đã chuyển sang `esp_register_freertos_idle_hook()` chạy trong `IDLE0` (priority 0), đẩy không chặn từng lát trực tiếp vào TX FIFO phần cứng (stack tối đa 112 B) |
+| 4 | Đóng gói thư viện/component không cần sửa code ứng dụng node | **Đạt** | Đã tách thành `components/frame_monitor/` tự khởi tạo qua `--wrap=app_main`, bật/tắt 0-overhead bằng Kconfig, chạy thực tế trên `main/app_udp_clean.c` |
 
 ### Nguyên tắc thiết kế
 
@@ -37,21 +38,15 @@ Wrap dùng cơ chế `--wrap` của linker, nên có hiệu lực ngay từ lúc
 
 ## 2. Giai đoạn hiện tại
 
-**Giai đoạn: prototype bắt frame trên một node, kịch bản UDP hai chiều, đã chạy thật trên phần cứng (ESP-IDF 6.1).**
-
-Kịch bản thử:
-- ESP32-C6 gửi UDP 128 byte mỗi 100 ms tới laptop, cổng 5000.
-- Laptop gửi UDP 128 byte mỗi 100 ms tới ESP32-C6, cổng 5001.
-- Mục tiêu: xem TX và RX bắt được những loại frame nào, và hook tốn bao nhiêu thời gian. Chưa quan tâm RTT.
+**Giai đoạn: đã đóng gói thành ESP-IDF Component độc lập (`components/frame_monitor/`) tích hợp không cần sửa mã nguồn `.c` của ứng dụng, đã kiểm chứng thực tế trên ESP32-C6 (ESP-IDF v6.1).**
 
 | Hạng mục | Trạng thái |
 |---|---|
-| Wrap TX/RX, ring buffer, task monitor | Chạy được trên ESP-IDF 6.1 (lần chạy `test_1`) |
-| Tool Python (thu UART, xuất pcap/csv, thống kê) | Chạy được |
-| Cycle counter | Hoạt động (`@CYCTEST` = 16181 trong 100 µs, khớp 160 MHz) |
-| Hook TX | Bắt được qua `esp_wifi_internal_tx`. Không thấy frame nào qua `_by_ref` trong `test_1` |
-| In số 64-bit với PicolibC | Hoạt động (`t_us` hợp lệ) |
-| Task monitor | Priority 1, chưa đạt yêu cầu "chỉ chạy khi rảnh" |
+| Component độc lập `components/frame_monitor/` (`--wrap=app_main` + Kconfig ON/OFF) | **Hoàn thành**, đã build kiểm chứng ON vs OFF (OFF = 0 byte, 0 cờ `--wrap`) và chạy thực tế trên `app_udp_clean.c` |
+| Hook TX/RX đặt trong IRAM (`IRAM_ATTR`) | **Hoàn thành** — chiếm **366 B** IRAM (component) / **338 B** (bản cũ); loại bỏ hoàn toàn cụm trễ ~2 µs do flash I-cache miss, jitter giảm từ >11 µs xuống **50–69 ns** |
+| Đẩy log khi CPU rảnh (`IDLE0` Idle Hook, priority 0) | **Hoàn thành** — xuất không chặn trực tiếp vào TX FIFO (hỗ trợ `UART0`, `UART1` riêng, `USB-Serial-JTAG`), không dùng `stdio`, stack tối đa **112 B** (`-fstack-usage`) |
+| Băng thông UART `921600` baud & `@STAT`/`drops` định kỳ 1s | **Hoàn thành** — **0 drops, 0 lỗi dòng, 0 `n_gaps`** ở cả chế độ thường lẫn tải cao ~80 frame/s (`test_tc3`) |
+| Gửi cycle thô `(c0, c1)` & Tool PC (`tools/bench.py`) | **Hoàn thành** — PC tự trừ `(c1 - c0) & 0xFFFFFFFF`, hỗ trợ `--passive` (chỉ thu serial) và `--gap` |
 
 ## 3. Kết quả `test_1`
 
@@ -112,16 +107,47 @@ Cách xác định: (1) so với capture Wireshark trên laptop xem seq 277–33
 
 **Giá trị `drops` không đáng tin.** `@STAT` chỉ được in khi monitor rảnh, mà ở mức tải này gần như không bao giờ rảnh. Con số "Ring drops: 0" có thể là số cũ.
 
+### 3.5 Kết quả các đợt nâng cấp sau `test_1` (`921600` baud, Idle Hook, `IRAM_ATTR`, `frame_monitor`)
+
+| Đợt chạy (`results/`) | Cấu hình chính | Tổng frame / Thời lượng | Drops / Lỗi dòng / `n_gaps` | Độ trễ UDP 170B TX (`min / med / p99 / max`) | Độ trễ UDP 170B RX (`min / med / p99 / max`) |
+|---|---|---:|---:|---:|---:|
+| `test_no_iram` | 921600, Idle Hook, không `IRAM_ATTR` | 1243 / 63,3 s | 0 / 0 / 0 | 2869 / 8806 / 13269 / 15431 ns | 2600 / 3375 / 9762 / 13888 ns |
+| `test_with_iram` | 921600, Idle Hook, có `IRAM_ATTR` | 814 / 56,0 s | 0 / 0 / 0 | **2844 / 2856 / 2900 / 2912 ns** | **2581 / 2606 / 2650 / 2650 ns** |
+| `test_tc3` | Tải cao đan xen (~80 frame/s, TX 20 ms) | 3212 / 40,1 s | 0 / 0 / 0 | 2044 / 2856 / 2900 / 47381 ns *(all TX)* | 1988 / 2600 / 2650 / 8769 ns *(all RX)* |
+| [Passive](results/test_component_passive/) | Component ON, PC chỉ thu serial | 619 / 65,33 s uptime | 0 / 0 / 0 | 2762 / 2775 / 2806 / 2812 ns | Không có UDP ứng dụng RX |
+| [Active](results/test_component_active/) | Component ON, UDP hai chiều, UART0 | 1411 / 73,34 s uptime | 0 / 1 / 1 | 2762 / 2775 / 2806 / 2806 ns | 2494 / 2519 / 2550 / 2556 ns |
+
+### 3.6 Kết quả component ngày 28/12/2026
+
+Cả hai lần chạy dùng [app_udp_clean.c](main/app_udp_clean.c) và tự khởi tạo monitor qua `--wrap=app_main`. Active và Passive là chế độ của PC. Phép đo hiệu năng ứng dụng khi tắt monitor vẫn cần thực hiện.
+
+Bảng đếm bản ghi `@F` trong phiên sau lần khởi động cuối, loại 25 bản ghi cũ ở Passive và 31 ở Active. Uptime là thời điểm frame cuối tính từ lúc khởi động. Độ trễ chỉ tính trên frame UDP ứng dụng 170 B xuất thành công. Cột `n_gaps` tính trên dữ liệu đã parse của phiên đó.
+
+**Active thu được UDP hai chiều.** ESP `192.168.186.166` gửi 709 frame tới PC `192.168.186.5:5000`. Chiều về có 665 frame tới cổng 5001 của ESP. Hook TX xác nhận frame đi qua điểm đo trên ESP. Muốn xác nhận số gói tới PC cần thêm bộ đếm tại nơi nhận.
+
+**UART0 làm hỏng một dòng dù ring báo 0 drops.** [Log Wi-Fi chen giữa frame 27](results/test_component_active/serial_raw.log#L89) khiến CSV và PCAP của phiên chính chỉ có 1410 frame, gồm 664 UDP RX ứng dụng. Ghép hai phần hex trong log cho đủ 170 B và xác nhận sequence 46. Xem [HANDOFF mục 3.3](Note/HANDOFF.md) để đối chiếu toàn bộ file.
+
 ## 4. Cấu trúc thư mục
 
 ```
 .
-├── CMakeLists.txt          # CMake gốc chuẩn của ESP-IDF
+├── CMakeLists.txt                   # CMake gốc chuẩn của ESP-IDF
+├── sdkconfig.defaults               # Cấu hình mặc định (UART0 921600, IDLE stack, log WARN)
+├── ARCHITECTURE.md                  # Sơ đồ kiến trúc & call-flow chi tiết
+├── Note/
+│   ├── HANDOFF.md                   # Bàn giao ngữ cảnh & trạng thái dự án
+│   └── Phương_án/                   # Tài liệu phân tích thiết kế component frame_monitor
+├── components/
+│   ├── frame_monitor/               # Component giám sát độc lập (Kconfig, --wrap, IRAM, IDLE0 FIFO)
+│   └── ...                          # 16 component ESP-IDF v6.1 đóng gói tự chứa
 ├── main/
-│   ├── CMakeLists.txt      # khai báo --wrap cho linker
-│   └── main.c              # firmware hiện tại
+│   ├── CMakeLists.txt               # Chọn APP_SRC (mặc định app_udp_clean.c)
+│   ├── app_udp_clean.c              # App Wi-Fi + UDP thuần (không chứa code monitor)
+│   ├── main.c                       # Firmware prototype cũ (nhúng sẵn hook)
+│   └── test_tc3.c                   # Biến thể kiểm thử tải cao đan xen TC3
+├── results/                         # Dữ liệu chạy thực tế (test_1, test_3, test_no_iram, test_with_iram, test_tc3, test_component_*)
 └── tools/
-    └── bench.py            # tool phía PC (bản gốc là monitor.py)
+    └── bench.py                     # Tool PC (921600 baud, c0/c1, --passive, --gap, xuất pcap/csv)
 ```
 
 Nếu muốn nhiều biến thể firmware mà không phải copy đè lên file cũ: tạo `main/fw_<tên>.c` cho mỗi biến thể (mỗi file có `app_main` riêng), và trong `main/CMakeLists.txt` chọn file bằng biến `FW`:
@@ -153,12 +179,12 @@ Luồng hoạt động:
 
 **Ring buffer** là mảng 32 slot cố định (mỗi slot `FRAME_MAX = 1536` byte, khoảng 50 KB RAM), nhiều producer (các hook), một consumer (monitor), dùng atomic CAS nên không cần khóa. Ring đầy thì bỏ frame và tăng `drops`. Ở RX phải copy **trước** khi gọi hàm gốc vì buffer có thể bị giải phóng ngay sau đó.
 
-Định dạng dòng UART:
+Định dạng dòng UART hiện tại:
 
 ```
 @BEGIN,<cpu_mhz>
 @CYCTEST,<cycles trong 100 us, kỳ vọng ~ cpu_mhz*100>
-@F,<n>,<src>,<t_us>,<hook_cycles>,<orig_len>,<cap_len>,<hex>
+@F,<n>,<src>,<t_us>,<c0>,<c1>,<orig_len>,<cap_len>,<hex>
 @STAT,<uptime_us>,<drops>,<esp_ip>
 ```
 
@@ -166,8 +192,9 @@ Luồng hoạt động:
 |---|---|
 | `src` | 0 = `esp_wifi_internal_tx`, 1 = `..._by_ref` (TX), 2 = `esp_netif_receive` (RX) |
 | `t_us` | `esp_timer` lúc vào hook (uptime, không phải giờ thật) |
-| `hook_cycles` | Số cycle từ lúc vào hook đến lúc sẵn sàng thả frame. 1 cycle = 6,25 ns ở 160 MHz |
-| `orig_len` / `cap_len` | Độ dài thật / độ dài đã copy (cắt ở `FRAME_MAX`) |
+| `c0`, `c1` | Giá trị cycle counter thô lúc vào và lúc kết thúc phần hook; PC tự trừ `(c1 - c0) & 0xFFFFFFFF` (1 cycle = 6,25 ns ở 160 MHz) |
+| `orig_len` / `cap_len` | Độ dài thật / độ dài đã copy (cắt ở `SNAP_LEN` / `FRAME_MAX`) |
+| `esp_ip` | Có thể để trống ở chế độ passive (`frame_monitor` không tra IP trong `IDLE0` để tránh block lwIP IPC) |
 
 Cấu hình (đầu file): `WIFI_SSID`, `WIFI_PASS`, `PC_IP`, `PC_PORT`, `ESP_PORT`, `SEND_GAP_MS`, `PAYLOAD`, `FRAME_MAX`, `SLOTS`, `WRAP_TX_BY_REF`. Không commit SSID/mật khẩu thật vào repo, nên chuyển sang Kconfig hoặc một header trong `.gitignore`.
 
@@ -179,7 +206,7 @@ Yêu cầu: Python 3.10+, `pip install pyserial`.
 
 Nhiệm vụ:
 - Mở cổng serial, ghi log thô vào `serial_raw.log`.
-- Nhận UDP cổng 5000 và gửi UDP tới ESP cổng 5001 mỗi 0,1 s. IP của ESP lấy tự động từ dòng `@STAT`.
+- Ở Active, PC nhận UDP cổng 5000 và gửi tới cổng 5001 của ESP mỗi 0,1 s theo cấu hình mặc định. Component để trống IP trong `@STAT`, nên cần truyền `--esp-ip`. Kiểm tra lại `PC_IP` trong firmware khi đổi mạng.
 - Khi bấm Ctrl+C, xuất kết quả:
 
 | File | Nội dung |
@@ -191,36 +218,39 @@ Nhiệm vụ:
 Lệnh:
 
 ```bash
-python tools/bench.py --port COM19 --baud 115200 --out results/test_1
-python tools/bench.py --from-log results/test_1/serial_raw.log --out results/test_1_again
+# Chế độ passive (chỉ thu serial, mặc định 921600 baud):
+python tools/bench.py --port COM19 --passive --out results/passive_next
+
+# Chế độ active (thu serial + gửi/nhận UDP 2 chiều):
+python tools/bench.py --port COM19 --esp-ip 192.168.186.166 --out results/active_next
+
+# Xuất lại offline từ log đã lưu (tương thích cả log cũ 8 trường lẫn log mới 9 trường):
+python tools/bench.py --from-log results/test_component_passive/serial_raw.log --out results/test_again
 ```
 
-`--out` phải là thư mục chưa tồn tại. Mô tả trên theo bản gốc tôi viết, bản `bench.py` bạn đang dùng có thể đã khác.
+`--out` phải là thư mục chưa tồn tại.
 
 ## 6. Build và chạy
 
 ```bash
 idf.py set-target esp32c6
+idf.py menuconfig          # Tuỳ chỉnh trong mục "In-Node Frame Monitor" (bật/tắt, kênh UART0/UART1/USJ, SNAP_LEN, SLOTS)
 idf.py build flash
 pip install pyserial
-python tools/bench.py --port <COM> --baud 115200 --out results/<tên_run>
+python tools/bench.py --port <COM> --passive --out results/<tên_run>
 ```
 
-Mở cổng serial có thể reset board. Nếu không, hãy reset sau khi tool đã chạy để không mất các frame lúc kết nối.
-
-Nếu build báo lỗi liên quan `esp_wifi_internal_tx_by_ref` thì đặt `WRAP_TX_BY_REF 0` và xóa cờ wrap tương ứng trong `main/CMakeLists.txt`.
+Để chuyển giữa app sạch (`app_udp_clean.c`) và các bản legacy (`main.c`, `test_tc3.c`):
+```bash
+idf.py -DAPP_SRC=app_udp_clean.c build   # mặc định, dùng components/frame_monitor
+```
+*(Khi build bản legacy `main.c`/`test_tc3.c`, cần tắt `CONFIG_FRAME_MONITOR_ENABLE` để tránh trùng ký hiệu `--wrap`.)*
 
 ## 7. Hướng phát triển tiếp theo
 
 Theo thứ tự ưu tiên:
 
-1. **Làm rõ khoảng trống 6,3 s** và đảm bảo dữ liệu đáng tin: kiểm tra theo mục 3.4, thêm bước kiểm tra liên tục theo seq payload trong tool.
-2. **Tăng băng thông và sửa `drops`**: baud 921600 (`CONFIG_ESP_CONSOLEUART_BAUDRATE=921600`, `--baud 921600`), hoặc console USB-Serial-JTAG. In `drops` định kỳ hoặc kèm mỗi dòng `@F`.
-3. **Đáp ứng biên bản họp:**
-   - Hạ priority của monitor về 0 hoặc dùng idle hook (`esp_register_freertos_idle_hook`), và đo mức CPU rảnh bằng run-time stats.
-   - Gửi cycle thô (`c0`, `c1`) để PC tự trừ. Về sau dùng khung nhị phân (đồng bộ, số thứ tự, CRC) thay cho hex.
-   - Xác nhận bằng `grep -rn "rx_eapol" $IDF_PATH/components/esp_wifi $IDF_PATH/components/wpa_supplicant` việc EAPOL RX không qua `esp_netif_receive`.
-4. **Đo độ trễ nghiêm túc:** thêm `IRAM_ATTR`, quét nhiều kích thước payload (32 → 1400 byte) ở cả hai chiều, và chạy baseline không hook.
-5. **Mở rộng nhiều node:** đồng bộ thời gian giữa các node qua đường hữu tuyến.
-
-Câu hỏi cần nhóm chốt: "hệ thống rảnh" trong biên bản nghĩa là CPU rảnh (không còn task nào sẵn sàng) hay mạng rảnh (không có lưu lượng)?
+1. **Nghiệm thu toàn diện `components/frame_monitor/`:** tách phiên log trước khi sắp xếp theo uptime, kiểm thử kênh xuất độc lập (`USB-Serial-JTAG`, `UART1`), test rút/cắm cáp, và đo high-water mark stack `IDLE0` lúc runtime trên stack gốc `1536 B`.
+2. **Quét kích thước payload & đo đối chứng ON/OFF:** quét nhiều kích thước payload (`32 → 1400` byte, kèm chế độ `SNAP_LEN=128/256`) và so sánh trực tiếp ON (`CONFIG_FRAME_MONITOR_ENABLE=y`) vs OFF (`=n`) về thông lượng, RTT và % CPU rảnh (FreeRTOS run-time stats).
+3. **Tối ưu đường truyền khi tải cực cao:** cân nhắc khung nhị phân (đồng bộ, seq, CRC16) thay cho hex khi cần vượt ngưỡng băng thông UART `921600`.
+4. **Mở rộng nhiều node:** gắn `components/frame_monitor/` sang các project node khác (không sửa `.c`) và đồng bộ mốc thời gian `t_us` giữa các node qua đường hữu tuyến.

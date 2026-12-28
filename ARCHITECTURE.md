@@ -1,4 +1,4 @@
-# Kiến trúc & Call-Flow Hệ thống In-node Frame Monitoring (ESP32-C6)
+    # Kiến trúc & Call-Flow Hệ thống In-node Frame Monitoring (ESP32-C6)
 
 Tài liệu này mô tả đầy đủ kiến trúc phần mềm, sơ đồ luồng gọi hàm (*call-flow*) từ tầng ứng dụng xuống tới driver Wi-Fi/FreeRTOS, và bản đồ các thư viện liên quan đã được gom vào thư mục tự chứa `Monitoring/`.
 
