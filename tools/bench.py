@@ -29,14 +29,14 @@ def udp_receiver(stop):
                 pass
 
 
-def udp_sender(stop, state):
+def udp_sender(stop, state, gap_s):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         seq = 0
         while not stop.is_set():
             if state.get('ip'):
                 s.sendto(struct.pack('<I', seq) + bytes(124), (state['ip'], ESP_PORT))
                 seq += 1
-            stop.wait(GAP_S)
+            stop.wait(gap_s)
 
 
 
@@ -53,7 +53,7 @@ def collect(args):
 
     for target, a in (
         (udp_receiver, (stop,)),
-        (udp_sender, (stop, state))
+        (udp_sender, (stop, state, args.gap))
     ):
         threading.Thread(
             target=target,
@@ -270,6 +270,7 @@ def main():
     ap.add_argument('--baud', type=int, default=921600)
     ap.add_argument('--out', type=Path, required=True, help='thu muc moi')
     ap.add_argument('--esp-ip', help='IP cua ESP (neu bo trong se lay tu dong @STAT)')
+    ap.add_argument('--gap', type=float, default=GAP_S, help='khoang cach giua cac goi UDP tu PC (giay, mac dinh 0.1)')
     ap.add_argument('--from-log', type=Path, help='xuat tu log da luu, khong can ESP')
     args = ap.parse_args()
     if args.out.exists():
