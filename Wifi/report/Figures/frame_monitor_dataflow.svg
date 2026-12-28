@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 710" width="1200" height="710" font-family="Segoe UI, Arial, sans-serif" fill="#132f48">
+<title>Luồng khởi tạo và thu frame trên ESP32-C6</title>
+<rect width="1200" height="710" fill="#f8fafc"/>
+<defs><marker id="m08766d" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#08766d"/></marker></defs>
+<defs><marker id="m1d5685" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#1d5685"/></marker></defs>
+<defs><marker id="m644597" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#644597"/></marker></defs>
+<text x="32" y="42" text-anchor="start" font-size="24" fill="#644597" font-weight="700">Khởi động  ·  monitor.c</text>
+<rect x="32" y="65" width="248" height="86" rx="12" fill="#f2edfa" stroke="#644597" stroke-width="1.6"/>
+<text x="156" y="99" text-anchor="middle" font-size="21" fill="#644597" font-weight="650">__wrap_app_main()</text>
+<text x="156" y="128" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Gọi frame_monitor_init()</text>
+<path d="M280 108h45" fill="none" stroke="#644597" stroke-width="3" marker-end="url(#m644597)"/>
+<rect x="328" y="65" width="248" height="86" rx="12" fill="#f2edfa" stroke="#644597" stroke-width="1.6"/>
+<text x="452" y="99" text-anchor="middle" font-size="21" fill="#644597" font-weight="650">Khởi tạo tài nguyên</text>
+<text x="452" y="128" text-anchor="middle" font-size="15" fill="#132f48" font-weight="400">Reset ring và mở đầu ra</text>
+<path d="M576 108h45" fill="none" stroke="#644597" stroke-width="3" marker-end="url(#m644597)"/>
+<rect x="624" y="65" width="248" height="86" rx="12" fill="#f2edfa" stroke="#644597" stroke-width="1.6"/>
+<text x="748" y="99" text-anchor="middle" font-size="21" fill="#644597" font-weight="650">Đăng ký Idle Hook</text>
+<text x="748" y="128" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Bật g_fm_capture_enabled</text>
+<path d="M872 108h45" fill="none" stroke="#644597" stroke-width="3" marker-end="url(#m644597)"/>
+<rect x="920" y="65" width="248" height="86" rx="12" fill="#f2edfa" stroke="#644597" stroke-width="1.6"/>
+<text x="1044" y="99" text-anchor="middle" font-size="21" fill="#644597" font-weight="650">Chạy ứng dụng gốc</text>
+<text x="1044" y="128" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">__real_app_main()</text>
+<text x="32" y="218" text-anchor="start" font-size="24" fill="#1d5685" font-weight="700">Truyền và nhận frame  ·  monitor_hooks.c</text>
+<rect x="32" y="275" width="284" height="86" rx="12" fill="#eaf3fc" stroke="#1d5685" stroke-width="1.6"/>
+<text x="174" y="309" text-anchor="middle" font-size="21" fill="#1d5685" font-weight="650">Ứng dụng và lwIP</text>
+<text x="174" y="338" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">app_udp_clean.c  ·  netif</text>
+<rect x="446" y="275" width="308" height="86" rx="12" fill="#eaf3fc" stroke="#1d5685" stroke-width="1.6"/>
+<text x="600" y="309" text-anchor="middle" font-size="21" fill="#1d5685" font-weight="650">Hook TX / RX</text>
+<text x="600" y="338" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Đọc c0 và gọi fm_ring_push()</text>
+<rect x="884" y="275" width="284" height="86" rx="12" fill="#eaf3fc" stroke="#1d5685" stroke-width="1.6"/>
+<text x="1026" y="309" text-anchor="middle" font-size="21" fill="#1d5685" font-weight="650">Driver Wi-Fi</text>
+<text x="1026" y="338" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Gửi và nhận qua mạng</text>
+<path d="M316 297h127" fill="none" stroke="#1d5685" stroke-width="3" marker-end="url(#m1d5685)"/>
+<path d="M446 339h-127" fill="none" stroke="#1d5685" stroke-width="3" marker-end="url(#m1d5685)"/>
+<text x="381" y="287" text-anchor="middle" font-size="17" fill="#1d5685" font-weight="700">TX</text>
+<text x="381" y="363" text-anchor="middle" font-size="17" fill="#1d5685" font-weight="700">RX</text>
+<path d="M754 297h127" fill="none" stroke="#1d5685" stroke-width="3" marker-end="url(#m1d5685)"/>
+<path d="M884 339h-127" fill="none" stroke="#1d5685" stroke-width="3" marker-end="url(#m1d5685)"/>
+<text x="819" y="287" text-anchor="middle" font-size="17" fill="#1d5685" font-weight="700">TX</text>
+<text x="819" y="363" text-anchor="middle" font-size="17" fill="#1d5685" font-weight="700">RX</text>
+<path d="M600 361V455" fill="none" stroke="#08766d" stroke-width="3" marker-end="url(#m08766d)"/>
+<text x="620" y="413" text-anchor="start" font-size="18" fill="#08766d" font-weight="600">Bản sao frame</text>
+<text x="32" y="422" text-anchor="start" font-size="24" fill="#08766d" font-weight="700">Xuất dữ liệu khi CPU rảnh</text>
+<rect x="446" y="458" width="308" height="86" rx="12" fill="#e4f6f2" stroke="#08766d" stroke-width="1.6"/>
+<text x="600" y="492" text-anchor="middle" font-size="21" fill="#08766d" font-weight="650">monitor_ring.c</text>
+<text x="600" y="521" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Sao chép • đọc c1 • ready = 1</text>
+<rect x="32" y="458" width="284" height="86" rx="12" fill="#e4f6f2" stroke="#08766d" stroke-width="1.6"/>
+<text x="174" y="492" text-anchor="middle" font-size="21" fill="#08766d" font-weight="650">FreeRTOS · IDLE0</text>
+<text x="174" y="521" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Gọi fm_idle_hook()</text>
+<rect x="32" y="594" width="284" height="86" rx="12" fill="#e4f6f2" stroke="#08766d" stroke-width="1.6"/>
+<text x="174" y="628" text-anchor="middle" font-size="21" fill="#08766d" font-weight="650">monitor_uart.c</text>
+<text x="174" y="657" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Đọc slot bằng fm_ring_peek()</text>
+<path d="M174 544V591" fill="none" stroke="#08766d" stroke-width="3" marker-end="url(#m08766d)"/>
+<path d="M446 501H381V637H319" fill="none" stroke="#08766d" stroke-width="3" marker-end="url(#m08766d)"/>
+<rect x="446" y="594" width="308" height="86" rx="12" fill="#e4f6f2" stroke="#08766d" stroke-width="1.6"/>
+<text x="600" y="628" text-anchor="middle" font-size="21" fill="#08766d" font-weight="650">UART0 · 921600 baud</text>
+<text x="600" y="657" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Ghi từng phần vào FIFO</text>
+<rect x="884" y="594" width="284" height="86" rx="12" fill="#e4f6f2" stroke="#08766d" stroke-width="1.6"/>
+<text x="1026" y="628" text-anchor="middle" font-size="21" fill="#08766d" font-weight="650">PC · bench.py</text>
+<text x="1026" y="657" text-anchor="middle" font-size="17" fill="#132f48" font-weight="400">Log thô → CSV và PCAP</text>
+<path d="M316 637H443" fill="none" stroke="#08766d" stroke-width="3" marker-end="url(#m08766d)"/>
+<path d="M754 637H881" fill="none" stroke="#08766d" stroke-width="3" marker-end="url(#m08766d)"/>
+<text x="908" y="485" text-anchor="start" font-size="19" fill="#08766d" font-weight="700">Khi ring đầy</text>
+<text x="908" y="513" text-anchor="start" font-size="18" fill="#1d5685" font-weight="400">Bỏ bản sao, tăng drops.</text>
+<text x="908" y="539" text-anchor="start" font-size="18" fill="#1d5685" font-weight="400">Frame gốc vẫn đi tiếp.</text>
+</svg>

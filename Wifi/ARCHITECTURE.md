@@ -1,15 +1,15 @@
     # Kiến trúc & Call-Flow Hệ thống In-node Frame Monitoring (ESP32-C6)
 
-Tài liệu này mô tả đầy đủ kiến trúc phần mềm, sơ đồ luồng gọi hàm (*call-flow*) từ tầng ứng dụng xuống tới driver Wi-Fi/FreeRTOS, và bản đồ các thư viện liên quan đã được gom vào thư mục tự chứa `Monitoring/`.
+Tài liệu này mô tả đầy đủ kiến trúc phần mềm, sơ đồ luồng gọi hàm (*call-flow*) từ tầng ứng dụng xuống tới driver Wi-Fi/FreeRTOS, và bản đồ các thư viện liên quan đã được gom vào thư mục tự chứa `Monitoring/Wifi/`.
 
 ---
 
-## 1. Cấu trúc thư mục dự án tự chứa (`Monitoring/`)
+## 1. Cấu trúc thư mục dự án tự chứa (`Monitoring/Wifi/`)
 
 Dự án gom toàn bộ mã nguồn ứng dụng, tool phía PC, cấu hình `sdkconfig`, dữ liệu mẫu và **16 component liên quan trích từ ESP-IDF v6.1** (`C:/esp/v6.1/esp-idf/components`) vào cùng một nơi:
 
 ```text
-Monitoring/
+Monitoring/Wifi/
 ├── ARCHITECTURE.md            # Tài liệu này: sơ đồ kiến trúc, call-flow, giải thích chi tiết bằng chứng từ code
 ├── README.md                  # Báo cáo hiện trạng, kết quả test_1, yêu cầu biên bản họp
 ├── CMakeLists.txt             # CMake gốc ESP-IDF (project esp32c6_udp_hook_bench)
@@ -211,7 +211,7 @@ sequenceDiagram
 
 ## 4. Ghi chú nhanh cho AI & Thành viên mới
 
-- **Không sửa nhầm nguồn gốc:** Thư mục `Monitoring/` này là bản đóng gói độc lập. Mọi component trong `Monitoring/components/` sẽ tự động được ESP-IDF ưu tiên sử dụng khi build dự án bên trong `Monitoring/`.
+- **Không sửa nhầm nguồn gốc:** Thư mục `Monitoring/Wifi/` này là bản đóng gói độc lập. Mọi component trong `Monitoring/Wifi/components/` sẽ tự động được ESP-IDF ưu tiên sử dụng khi build dự án bên trong `Monitoring/Wifi/`.
 - **Nếu muốn build với ESP-IDF 6.1 (hoặc trong Docker `espressif/idf:v6.1`):**
   ```bash
   idf.py set-target esp32c6

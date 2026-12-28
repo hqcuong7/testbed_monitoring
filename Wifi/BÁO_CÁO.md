@@ -108,23 +108,19 @@ Việc chuyển hướng diễn ra **khi link**. Việc khởi tạo diễn ra *
 
 Hook đọc cycle đầu `c0`, lấy slot, ghi timestamp, sao chép frame và đọc `c1`. Sau đó hook công bố slot đã sẵn sàng và gọi hàm gốc. Ở RX cần sao chép trước khi gọi hàm gốc vì tầng nhận có thể giải phóng buffer. Khi hết slot, monitor tăng `drops` và tiếp tục chuyển frame gốc.
 
-```text
-TX    App → lwIP → netif → hook TX → driver Wi-Fi
-                              │
-                              ├── bản sao ──┐
-                                            ▼
-                                      Ring buffer → Idle Hook → UART0 → PC
-                                            ▲
-                              ├── bản sao ──┘
-                              │
-RX    App ← lwIP ← netif ← hook RX ← driver Wi-Fi
-```
+![Luồng khởi tạo, chặn frame TX/RX và gửi bản sao về PC](report/Figures/frame_monitor_dataflow.svg)
+
+*Hình 1. Luồng dữ liệu của Frame Monitor trên ESP32-C6 với cấu hình UART0.*
+
+Khi khởi động, `frame_monitor_init()` gọi `fm_ring_reset()` và `fm_out_init()`, đăng ký `fm_idle_hook()` với FreeRTOS rồi bật cờ `g_fm_capture_enabled`. Sau đó wrapper gọi ứng dụng gốc.
+
+Khi có lưu lượng, mũi tên xanh dương chỉ đường đi của frame gốc. Mũi tên xanh lá chỉ đường đi của bản sao và thời điểm FreeRTOS gọi Idle Hook. Hook TX/RX ghi vào ring ngay trong tác vụ truyền hoặc nhận. Khi CPU rảnh, Idle Hook đọc slot và gửi từng phần qua UART0. Sau khi gửi xong dòng dữ liệu, `fm_ring_consume()` giải phóng slot để ghi frame tiếp theo.
 
 Điểm đo này quan sát frame Ethernet đi qua các hàm trên. Beacon và ACK ở tầng vô tuyến nằm ngoài phạm vi đo. Một frame TX xuất hiện trong PCAP cho biết node đã chuyển frame tới điểm đo. Để xác nhận PC nhận được gói, cần đối chiếu thêm dữ liệu ở phía nhận.
 
 ## 4. Thử nghiệm và chi phí giám sát
 
-**ON/OFF** là cấu hình firmware khi build. **Active/Passive** là chế độ của [bench.py](tools/bench.py#L55) khi chạy trên PC. Cả hai lần đo dưới đây đều bật monitor. Passive chỉ thu serial. Active chạy thêm hai luồng gửi và nhận UDP để tạo lưu lượng hai chiều.
+**ON/OFF** là cấu hình firmware khi build. **Active/Passive** là chế độ của [bench.py](tools/bench.py#L56) khi chạy trên PC. Cả hai lần đo dưới đây đều bật monitor. Passive chỉ thu serial. Active chạy thêm hai luồng gửi và nhận UDP để tạo lưu lượng hai chiều. Ngoài ra, [bench.py](tools/bench.py) đã được cập nhật cơ chế tự động tách phiên theo `@BEGIN` (và dự phòng theo chỉ số `n` quay lui) trước khi sắp xếp theo `t_us`, giúp tách riêng phiên chính ra khỏi các frame cũ trước khi nhấn reset.
 
 ### 4.1. UDP hai chiều
 
@@ -147,7 +143,7 @@ PC tính số cycle bằng `(c1 - c0) & 0xFFFFFFFF` để xử lý trường h�
 
 Khoảng `c0 → c1` đo phần lấy slot và sao chép trong hook. Chi phí xuất UART, thời gian truyền qua mạng và ảnh hưởng đến chu kỳ chạy của app cần được đo riêng.
 
-Theo [kết quả so sánh hai bản build](Note/HANDOFF.md#L39), bật monitor tăng 368 B IRAM, 50.368 B DRAM ở `.bss` và 2.376 B ở `.flash.text`. Riêng 32 slot × 1536 B đã chiếm 49.152 B. Khi chuyển sang node ít RAM, có thể giảm số slot hoặc giới hạn số byte sao chép mỗi frame.
+Theo [kết quả so sánh hai bản build](Note/HANDOFF.md#L45-L47), bật monitor tăng 368 B IRAM, 50.368 B DRAM ở `.bss` và 2.376 B ở `.flash.text`. Riêng 32 slot × 1536 B đã chiếm 49.152 B. Khi chuyển sang node ít RAM, có thể giảm số slot hoặc giới hạn số byte sao chép mỗi frame.
 
 ### 4.2. Ứng dụng cảm biến SHT3x
 
@@ -181,8 +177,7 @@ Ba bộ đếm giúp xác định sự cố xảy ra trên đường xuất log.
 ## 6. Công việc tiếp theo
 
 1. **Tách kênh xuất.** Giữ console trên UART0 và thử monitor qua USB-Serial-JTAG hoặc UART1. Lặp lại tải Active, đối chiếu số dòng lỗi, `n` và sequence. Thử thêm tình huống rút cáp giữa bản ghi.
-2. **Tách phiên trên PC.** Nhận diện reset bằng `@BEGIN`, uptime và số thứ tự trước khi sắp xếp theo thời gian. Dùng log Active và SHT3x làm dữ liệu đối chiếu.
-3. **Đo tác động lên ứng dụng.** Chạy cùng một app, tải và thời lượng với monitor ON/OFF. Đo CPU idle, stack còn dư của IDLE0, chu kỳ gửi cảm biến và tỷ lệ gói đến PC. Kết quả này sẽ bổ sung cho số đo cycle của hook và dung lượng bộ nhớ đã có.
+2. **Đo tác động lên ứng dụng.** Chạy cùng một app, tải và thời lượng với monitor ON/OFF. Đo CPU idle, stack còn dư của IDLE0, chu kỳ gửi cảm biến và tỷ lệ gói đến PC. Kết quả này sẽ bổ sung cho số đo cycle của hook và dung lượng bộ nhớ đã có.
 
 ## Tài liệu tham khảo
 

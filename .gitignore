@@ -6,3 +6,6 @@ sdkconfig.old
 __pycache__/
 *.pyc
 .DS_Store
+
+# Local project handoff
+HANDOFF.md
